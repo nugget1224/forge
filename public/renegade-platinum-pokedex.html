@@ -615,12 +615,34 @@ button.gbtn:hover { border-color: var(--accent) }
 .fk { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font: 700 .72rem var(--font-body); background: var(--accent); color: var(--bg) }
 .wins > .fcard .fk { background: var(--new) } .faints > .fcard .fk { background: var(--chg) } .other > .fcard .fk { background: var(--muted) }
 #batdetail .fcond input { flex: 1; min-width: 0; font: 600 .86rem var(--font-body); border: 0; border-bottom: 1px dashed var(--line); background: none; color: var(--ink); padding: 2px 0 }
+.fproj { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px 14px; min-width: 0 }
+.fpj { min-width: 0 } .fpj h4 { font-size: .66rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 4px }
+.fpj .bfc { margin-top: 4px } .fpj .bopts { margin-top: 4px } .fpj > p.sp { margin: 2px 0 }
 .fvs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
 .fvs img { width: 36px; height: 36px; image-rendering: pixelated }
 .fvs select { font: 500 .85rem var(--font-body); padding: 4px 6px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); max-width: 100% }
 #batdetail .fnote { width: 100%; box-sizing: border-box; font: .86rem var(--font-body); padding: 6px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--ink) }
 .fbtns { display: flex; flex-wrap: wrap; gap: 6px } .fbtns .btn { padding: 3px 9px; font-size: .78rem }
 .fdel { position: absolute; top: 8px; right: 10px; font-size: .75rem }
+.fboard { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: .84rem; min-width: 0 }
+.fboard > span:not(.sp) { display: inline-flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap }
+.fboard img { width: 28px; height: 28px; image-rendering: pixelated }
+.fhpb { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; vertical-align: middle }
+.fhpb i { display: block; height: 100% }
+.fturns { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.flow .fturns li::before, .flow .fturns li::after, .flow .ftfx li::before, .flow .ftfx li::after { content: none }
+.flow .fturns li, .flow .ftfx li { padding-top: 0 }
+.fturn { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--bg); min-width: 0 }
+.fthd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: .84rem }
+.fthd .an { margin-left: auto; font-size: .74rem }
+#batdetail .fthd select { font: 500 .8rem var(--font-body); padding: 2px 4px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); max-width: 100% }
+.flow .ftfx { margin: 4px 0 0; padding-left: 4px; font-size: .8rem } .flow .ftfx ul { padding-left: 16px; margin: 0; list-style: disc }
+.fnext h4 { font-size: .66rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 2px 0 4px }
+.fnext > p.sp { margin: 0 0 6px }
+.fopt { display: flex; align-items: baseline; gap: 8px; padding: 3px 0 3px 6px; border-left: 3px solid var(--line); margin-bottom: 4px; min-width: 0 }
+.fopt.good { border-left-color: var(--new) } .fopt.bad { border-left-color: var(--chg) }
+.fopt .btn { flex: 0 0 auto; padding: 3px 9px; font-size: .78rem } .fopt .sp { min-width: 0; overflow-wrap: anywhere; font-size: .8rem }
+.fdone { margin: 0; font-size: .86rem }
 .fend { font-weight: 700; font-size: .9rem } .fend.won { color: var(--new) } .fend.lost { color: var(--chg) }
 .pcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; align-items: start }
 .pcols h4 { margin: 0 0 8px; font-size: .9rem }
@@ -4202,7 +4224,7 @@ function batDecorate() {
 // opponent (r.prep[..].flow); the starting step isn't saved until you change something.
 const flowId = () => 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const flowRoot = r => prepGet(r).flow || null;
-function flowNew(r) { const p = batParty(r), lead = p.find(x => x.row.k === BS.pa) || p[0]; return { id: 'root', kind: 'start', me: lead ? lead.row.k : '', foe: 0, note: '', kids: [] } }
+function flowNew(r) { const p = batParty(r), lead = p.find(x => x.row.k === BS.pa) || p[0]; return { id: 'root', kind: 'start', me: lead ? lead.row.k : '', foe: 0, note: '', kids: [], turns: [] } }
 function flowSave(r, root) { const o = prepGet(r); o.flow = root; prepSet(r, o) }
 function flowFind(n, id, up = null) { if (!n) return null; if (n.id === id) return { n, up }; for (const k of n.kids || []) { const x = flowFind(k, id, n); if (x) return x } return null }
 // yours that fainted and theirs that were beaten on the way to the last step of path
@@ -4212,16 +4234,193 @@ function flowDown(path) {
   return { mine, theirs };
 }
 function flowPath(root, id) { let out = []; const walk = (n, acc) => { if (n.id === id) { out = [...acc, n]; return true } return (n.kids || []).some(k => walk(k, [...acc, n])) }; if (root) walk(root, []); return out }
+// ---- Battle flow, planned turns: a step can be played out turn by turn the way the Tracker logs them, saved as n.turns
+// ([{ p: your action, b: theirs, '' = the AI's likely pick }]). Every step starts from where its path left the fight (HP,
+// status, stat changes, hazards, weather), so the steps after it carry that on. Turns are worked out with no luck: every move
+// hits, no crits, no added effects unless certain, a middle damage roll. Anything still random (sleep turns, AI ties) uses a
+// fixed seed per turn, so a plan replays the same every time and a preview matches the turn it becomes.
+const FLOWFC = 160;
+const flowRng = seed => { let a = (seed >>> 0) || 1; return () => { a ^= a << 13; a >>>= 0; a ^= a >>> 17; a ^= a << 5; a >>>= 0; return a / 4294967296 } };
+const flowSeedOf = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0 };
+function flowSeeded(seed, fn) { const mr = Math.random; Math.random = flowRng(seed); try { return fn() } finally { Math.random = mr } }
+const flowCl = S => ({ sd: S.sd.map(sd => Object.assign({}, sd, { team: sd.team.map(batCp) })), wx: S.wx, wxT: S.wxT });
+const FLOWR = { ko() {}, seen() {} };
+function flowBase(r) {
+  const party = batParty(r), team = batTeam(r);
+  const P = party.map((x, i) => nsMake(nMineMon(x.e), (x.e.moves || []).filter(Boolean), 0, i, x.row.k));
+  const B = team.map((p, i) => nsMake(nBossMon(p, +nCalc.biv), (p.mv || []).filter(Boolean), 1, i, 'b' + i));
+  return { sd: [Object.assign({ team: P, a: 0, sg: 0 }, batSide()), Object.assign({ team: B, a: 0, sg: 0 }, batSide())], wx: '', wxT: 0 };
+}
+// bring a step's Pokémon out: both leads at the start, or whoever changed since the step before (entry effects apply)
+function flowEnter(S, n, up, seed) {
+  const P = S.sd[0].team, B = S.sd[1].team, pi = P.findIndex(c => c.key === n.me);
+  flowSeeded(seed, () => {
+    if (!up) { S.sd[0].a = Math.max(0, pi); S.sd[1].a = B[n.foe] ? n.foe : 0;
+      [0, 1].sort((a, b) => nsSpeed(S, nsAct(S, b)) - nsSpeed(S, nsAct(S, a))).forEach(i => nsEnter(S, i, S.sd[i].a, FLOWR)); return }
+    // the result this step follows from, if the turns above didn't already get there
+    const of = n.of ?? up.foe, om = n.om ?? up.me;   // who it was out against when the result happened
+    if (n.kind === 'wins' && B[of]) B[of].hp = 0;
+    if (n.kind === 'faints') { const c = P.find(x => x.key === om); if (c) c.hp = 0 }
+    if (pi >= 0 && P[pi].hp > 0 && S.sd[0].a !== pi) nsEnter(S, 0, pi, FLOWR);
+    if (B[n.foe] && B[n.foe].hp > 0 && S.sd[1].a !== n.foe) nsEnter(S, 1, n.foe, FLOWR);
+  });
+}
+// the AI's choice this turn: the forecast, and its most likely pick as an action
+function flowAuto(S, seed) {
+  const fc = flowSeeded(seed, () => batForecast(S, FLOWFC));
+  const mv = Object.entries(fc.mv).sort((a, b) => b[1] - a[1])[0], sw = Object.entries(fc.sw).sort((a, b) => b[1] - a[1])[0];
+  const top = sw && (!mv || sw[1] > mv[1]) ? { v: 'sw:' + sw[0], p: sw[1] / fc.n } : mv ? { v: 'mv:' + mv[0], p: mv[1] / fc.n } : { v: 'none', p: 1 };
+  return { fc, top };
+}
+const flowActLabel = (S, side, v) => !v || v === 'none' ? "Can't move" : v.startsWith('sw:') ? 'Switch to ' + ((S.sd[side].team[+v.slice(3)] || {}).name || '?') : v.slice(3);
+// can it act? Like the engine, minus the luck: no full paralysis, no hitting itself in confusion, a freeze lasts one turn
+function flowCant(c) {
+  if (c.recharge) { c.recharge = false; return 'must recharge' }
+  if (c.st === 'slp') { if (--c.slp <= 0) c.st = ''; else if (c.lastPick !== 'Sleep Talk') return 'is fast asleep' }
+  if (c.st === 'frz') { if (c.frzT) { c.st = ''; c.frzT = 0 } else { c.frzT = 1; return 'is frozen solid (it thaws next turn in this plan)' } }
+  if (c.flinch) { c.flinch = false; return 'flinched' }
+  if (c.conf > 0) --c.conf;
+  return '';
+}
+// one turn, in place on S. pv / bv: 'mv:Move', 'sw:slot' or 'none'
+function flowTurn(S, pv, bv, seed) {
+  return flowSeeded(seed, () => {
+    const P = S.sd[0].team, B = S.sd[1].team, steps = []; let snap = btSnap(S);
+    const stage = head => { const now = btSnap(S); steps.push({ head, fx: btDiff(snap, now, S) }); snap = now };
+    const act = (v, team) => { if (!v || v === 'none') return { none: true }; if (v.startsWith('sw:')) { const i = +v.slice(3); return team[i] && team[i].hp > 0 ? { sw: i } : { none: true } } return { mv: v.slice(3) } };
+    const me0 = nsAct(S, 0), foe0 = nsAct(S, 1);
+    let pA = act(pv, P), bA = act(bv, B);
+    if (me0.charging || me0.lock) pA = { mv: me0.charging || me0.lock };
+    if (foe0.charging || foe0.lock) bA = { mv: foe0.charging || foe0.lock };
+    me0.lastPick = pA.mv; foe0.lastPick = bA.mv;
+    if (pA.sw !== undefined) { nsEnter(S, 0, pA.sw, FLOWR); stage('You switch ' + me0.name + ' out for ' + P[pA.sw].name + '.') }
+    if (bA.sw !== undefined) { nsEnter(S, 1, bA.sw, FLOWR); stage('They switch ' + foe0.name + ' out for ' + B[bA.sw].name + '.') }
+    const acts = [];
+    if (pA.mv) acts.push({ c: nsAct(S, 0), mv: pA.mv, side: 0 });
+    if (bA.mv) acts.push({ c: nsAct(S, 1), mv: bA.mv, side: 1 });
+    acts.forEach(a => { a.pr = a.c.recharge ? 0 : NPRIO[a.mv] || 0; a.sp = nsSpeed(S, a.c) });
+    acts.sort((x, y) => y.pr - x.pr || y.sp - x.sp || x.side - y.side);
+    NSF = { acc: true, crit: false, sec: false, hits: 3 };
+    try {
+      acts.forEach((a, idx) => {
+        const who = (a.side ? 'Their ' : 'Your ') + a.c.name;
+        if (a.c.hp <= 0 || nsAct(S, a.side) !== a.c) { steps.push({ head: who + ' fainted before it could use ' + a.mv + '.', fx: [] }); return }
+        const why = flowCant(a.c); if (why) { if (a.c.lock) a.c.lock = null; stage(who + ' ' + why + '.'); return }
+        const other = acts[1 - idx];
+        nsUseMove(S, a.c, nsAct(S, 1 - a.side), a.mv, { after: idx > 0, hit: !!a.c.hitThisTurn, foeMv: other && other.c.hp > 0 ? other.mv : null, first: a.c.firstOut }, FLOWR);
+        stage(who + ' uses ' + a.mv + '.');
+      });
+      if (pA.none) steps.push({ head: 'Your ' + me0.name + " doesn't move.", fx: [] });
+      if (bA.none) steps.push({ head: 'Their ' + foe0.name + " doesn't move.", fx: [] });
+      nsEndTurn(S, FLOWR); stage('End of turn');
+    } finally { NSF = null }
+    return { steps: steps.filter(x => x.fx.length || x.head !== 'End of turn'), first: acts[0] ? acts[0].side : -1 };
+  });
+}
+// your choices this turn: usable moves (or the one you're locked into) and switches
+function flowOpts(S) {
+  const me = nsAct(S, 0); if (me.charging || me.lock) return [{ v: 'mv:' + (me.charging || me.lock), label: (me.charging || me.lock) + ' (locked in)' }];
+  if (me.recharge) return [{ v: 'none', label: 'Recharge' }];
+  const usable = nsUsable(S, me);
+  return [...me.moves.filter((m, i) => usable[i]).map(m => ({ v: 'mv:' + m, label: m })),
+    ...S.sd[0].team.map((c, i) => ({ c, i })).filter(x => x.i !== S.sd[0].a && x.c.hp > 0).map(x => ({ v: 'sw:' + x.i, label: 'Switch to ' + x.c.name }))];
+}
+const flowHpTxt = c => c.side === 0 ? c.hp + '/' + c.max : Math.round(c.hp / c.max * 100) + '%';
+// play the whole tree: Map of step id -> { S0: start, S: end, turns: [{ t, auto, res, before }], fresh }
+function flowCompute(r, root) {
+  const out = new Map(), base = flowBase(r);
+  if (!base.sd[0].team.length || !base.sd[1].team.length) return out;
+  const walk = (n, Sup, up) => {
+    const S = flowCl(Sup); flowEnter(S, n, up, flowSeedOf(n.id + ':in'));
+    const info = { S0: flowCl(S), turns: [], extra: 0 };
+    (n.turns || []).forEach((t, ti) => {
+      if (nsAct(S, 0).hp <= 0 || nsAct(S, 1).hp <= 0) { info.extra++; return }
+      const seed = flowSeedOf(n.id + ':' + ti), auto = flowAuto(S, seed ^ 0x5bd1), bv = t.b || auto.top.v;
+      const before = { me: nsAct(S, 0), foe: nsAct(S, 1), S: flowCl(S) };
+      const res = flowTurn(S, t.p, bv, seed);
+      info.turns.push({ t, ti, auto, bv, res, before });
+    });
+    info.S = S; out.set(n.id, info);
+    (n.kids || []).forEach(k => walk(k, S, n));
+  };
+  walk(root, base, null);
+  return out;
+}
 function flowAdd(r, id, kind) {
   const party = batParty(r), team = batTeam(r), root = flowRoot(r) || flowNew(r), hit = flowFind(root, id); if (!hit) return;
-  const n = hit.n, { mine, theirs } = flowDown(flowPath(root, id)), nm = k => { const x = party.find(y => y.row.k === k); return x ? x.e.nick || monName(x.e.n) : 'it' };
-  if (kind === 'wins') theirs.add(n.foe); if (kind === 'faints') mine.add(n.me);
-  // after a win, their next one in order (change it if the AI is likely to pick another); after a faint, your next one standing
-  const up = team.findIndex((p, i) => i > n.foe && !theirs.has(i)), foe = kind === 'wins' ? (up >= 0 ? up : team.findIndex((p, i) => !theirs.has(i))) : n.foe;
-  const nx = party.find(x => !mine.has(x.row.k) && x.row.k !== n.me), me = kind === 'faints' ? (nx ? nx.row.k : '') : n.me;
-  const cond = kind === 'wins' ? `${nm(n.me)} knocks out ${team[n.foe] ? monName(team[n.foe].n) : 'it'}` : kind === 'faints' ? `${nm(n.me)} faints` : 'Something else happens';
-  n.kids = [...(n.kids || []), { id: flowId(), kind, cond, me, foe, note: '', kids: [] }];
+  const n = hit.n, info = flowCompute(r, root).get(id), nm = k => { const x = party.find(y => y.row.k === k); return x ? x.e.nick || monName(x.e.n) : 'it' };
+  let me = n.me, foe = n.foe, om = n.me, of = n.foe;
+  if (info) {
+    // the result happens to whoever is out when the step's turns end (the AI may have switched)
+    const S = flowCl(info.S), P = S.sd[0].team, B = S.sd[1].team, m = nsAct(S, 0), f = nsAct(S, 1); om = m.key; of = S.sd[1].a;
+    if (kind === 'wins') f.hp = 0;
+    if (kind === 'faints') m.hp = 0;
+    // their next one: who the trainer AI sends, from the HP and typing where the turns left it
+    if (f.hp <= 0) { const nx = nsBench(S.sd[1]).length ? flowSeeded(flowSeedOf(n.id + ':next'), () => nsAiReplace(S, f)) : -1; foe = nx } else foe = of;
+    // your next one: whoever is still standing and does best into theirs
+    if (m.hp <= 0) { const live = P.filter(c => c.hp > 0), fo = B[foe];
+      const sc = c => { if (!fo) return 0; const d = nsDuelState(S, c, fo, true); return (d.win ? 2 : 0) + d.left / c.max };
+      const pick = live.sort((a, b) => sc(b) - sc(a))[0]; me = pick ? pick.key : '' } else me = m.key;
+  } else if (kind === 'wins') { const up = team.findIndex((p, i) => i > n.foe); foe = up }
+  const cond = kind === 'wins' ? nm(om) + ' knocks out ' + (team[of] ? monName(team[of].n) : 'it') : kind === 'faints' ? nm(om) + ' faints' : 'Something else happens';
+  n.kids = [...(n.kids || []), Object.assign({ id: flowId(), kind, cond, me, foe, note: '', kids: [], turns: [] }, kind === 'other' ? {} : { om, of })];
   flowSave(r, root); renderFlow();
+}
+function flowTurnEdit(r, id, fn) { const root = flowRoot(r) || flowNew(r), hit = flowFind(root, id); if (!hit) return; hit.n.turns = hit.n.turns || []; fn(hit.n); flowSave(r, root); renderFlow() }
+// What the Tracker would show from where the step's turns leave the fight: the boss AI's forecast and your options ranked by
+// win chance. Results are cached by the board, so typing a note doesn't rerun anything, and a half-done one carries on.
+const FLOWK = 150, flowPj = new Map();
+let flowPjTok = 0;
+const flowHash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return 'p' + h.toString(36) };
+function flowPjSig(r, S) {
+  return flowHash(JSON.stringify([r.id, prepKey(), nCalc.biv, btSnap(S), sacOf(r),
+    batParty(r).map(x => [x.row.k, x.e.n, x.e.lv, x.e.moves, x.e.item, x.e.ab, x.e.nat, x.e.stats]), batTeam(r).map(p => [p.n, p.lv, p.mv, p.item, p.ab])]));
+}
+function flowPjJob(r, S0) {
+  const S = flowCl(S0), P = S.sd[0].team, B = S.sd[1].team, pa = S.sd[0].a, ba = S.sd[1].a, me = P[pa], foe = B[ba];
+  if (!me || !foe || me.hp <= 0 || foe.hp <= 0) return { done: true, html: '' };
+  const start = () => ({ a: [pa, ba], wx: S.wx, wxT: S.wxT, sd: S.sd.map(sd => ({ sr: sd.sr, spk: sd.spk, tsp: sd.tsp, ref: sd.ref, ls: sd.ls, tw: sd.tw })) });
+  const fc = batForecast(S, 1000);
+  const usable = nsUsable(S, me), nope = me.moves.filter((m, i) => usable[i] && MV[m] && MV[m].c === 'St').map(mv => ({ mv, why: nsWontWork(S, me, foe, mv) })).filter(x => x.why), options = [
+    ...me.moves.filter((m, i) => usable[i] && !nope.some(x => x.mv === m)).map(mv => ({ mv, label: mv })),
+    ...P.map((c, i) => ({ c, i })).filter(x => x.i !== pa && x.c.hp > 0).map(x => ({ sw: x.i, label: 'Switch to ' + x.c.name })) ];
+  options.nope = nope;
+  const acc = options.map(() => ({ n: 0, win: 0, dead: 0, dead2: 0, meDie1: 0, foeKO1: 0, stall: 0 })), sac = sacOf(r);
+  const job = { S, me, foe, fc, options, acc, P, B, oi: 0, done: !options.length, html: '' };
+  job.run = oi => {
+    const P2 = P.map(batCp), B2 = B.map(batCp), first = options[oi].sw !== undefined ? { sw: options[oi].sw } : { mv: options[oi].mv };
+    const o = nsBattle(P2, B2, { flags: flagsOf(), repl: 'best', start: start(), first, sac }), a = acc[oi];
+    a.n++; if (o.win) a.win++; if (o.stall) a.stall++; const nd = new Set(o.lost).size; a.dead += nd; a.dead2 += nd * nd;
+    if (o.dt[me.key] === 1) a.meDie1++; if (o.bt[ba] === 1) a.foeKO1++;
+  };
+  job.show = () => { job.html = batHtml(S, me, foe, fc, options, acc, job.done, P, B, true) };
+  job.show(); return job;
+}
+// fill in the steps on screen, one at a time, in short slices so the page stays responsive
+function flowPjRun(need) {
+  const tok = ++flowPjTok, r = curRun();
+  if (flowPj.size > 300) flowPj.clear();
+  const paint = sig => { const j = flowPj.get(sig); document.querySelectorAll('#batflow [data-fpj="' + sig + '"]').forEach(el => { el.innerHTML = j.html }) };
+  const todo = [];
+  need.forEach(({ sig, S }) => { if (!flowPj.has(sig)) flowPj.set(sig, flowPjJob(r, S)); paint(sig); if (!flowPj.get(sig).done && !todo.includes(sig)) todo.push(sig) });
+  const step = () => {
+    if (tok !== flowPjTok) return;
+    const sig = todo[0]; if (!sig) return;
+    const j = flowPj.get(sig), t0 = performance.now();
+    while (j.oi < j.options.length && performance.now() - t0 < 30) { j.run(j.oi); if (j.acc[j.oi].n >= FLOWK) j.oi++ }
+    if (j.oi >= j.options.length) { j.done = true; todo.shift() }
+    j.show(); paint(sig); setTimeout(step, 0);
+  };
+  setTimeout(step, 0);
+}
+// one line for how a turn went: who moved first, and both sides' HP before and after
+function flowSum(S0, S1, first) {
+  const m0 = nsAct(S0, 0), f0 = nsAct(S0, 1), m1 = nsAct(S1, 0), f1 = nsAct(S1, 1), out = [];
+  const hp = (side, c0, c1) => { const a = S0.sd[side].team[c1.slot], v0 = a ? flowHpTxt(a) : '', v1 = flowHpTxt(c1);
+    return (c1.slot !== c0.slot ? '<b>' + esc(c1.name) + '</b> in, ' : esc(c1.name) + ' ') + (v0 === v1 ? v1 : v0 + ' → ' + v1) + (c1.hp <= 0 ? ' <b class="bko">faints</b>' : '') };
+  if (first >= 0) out.push(first === 0 ? 'you move first' : 'they move first');
+  out.push('Theirs: ' + hp(1, f0, f1)); out.push('Yours: ' + hp(0, m0, m1) + (m1.side === 0 && m1.hp > 0 ? ' HP' : ''));
+  return out.join(' · ');
 }
 function renderFlow() {
   const el = document.getElementById('batflow'); if (!el) return;
@@ -4229,31 +4428,71 @@ function renderFlow() {
   const saved = flowRoot(r), root = saved || flowNew(r), A = prepAnalyze(r), pk = new Map(party.map((x, i) => [x.row.k, i]));
   const meName = k => pk.has(k) ? party[pk.get(k)].e.nick || monName(party[pk.get(k)].e.n) : 'it';
   const pc = (a, b) => Math.round(a / b * 100);
+  let all; try { all = flowCompute(r, root) } catch (err) { console.error(err); all = new Map() }
   // how the step looks from full HP, from the same numbers as Threats and answers
   const hint = n => { const ci = pk.get(n.me), f = A.foes[n.foe]; if (ci === undefined || !f) return ''; const v = f.vs[ci];
-    return [v.faster ? 'Faster' : 'Slower', v.mine ? `${esc(v.mine.mv)} does ${pc(v.mine.min, f.b.max)}–${pc(v.mine.max, f.b.max)}%` : 'can\'t hurt it',
-      v.hit ? `their ${esc(v.hit.mv)} does up to ${pc(v.hit.max, v.c.max)}%` : 'it can\'t hurt yours'].join(' · ')
+    return [v.faster ? 'Faster' : 'Slower', v.mine ? esc(v.mine.mv) + ' does ' + pc(v.mine.min, f.b.max) + '–' + pc(v.mine.max, f.b.max) + '%' : 'can\'t hurt it',
+      v.hit ? 'their ' + esc(v.hit.mv) + ' does up to ' + pc(v.hit.max, v.c.max) + '%' : 'it can\'t hurt yours'].join(' · ')
       + (v.off ? ' · <b class="bgood">wins this from full HP</b>' : v.theyNeed <= v.iNeed ? ' · <b class="bko">loses this from full HP</b>' : '') };
+  const bar = c => { const w = Math.max(0, c.hp / c.max * 100), col = w > 50 ? 'var(--new)' : w > 20 ? '#e0a800' : 'var(--chg)';
+    return '<span class="fhpb"><i style="width:' + w + '%;background:' + col + '"></i></span>' };
+  const board = (S, lab) => { const m = nsAct(S, 0), f = nsAct(S, 1), st = c => c.st ? ' <span class="btag">' + esc(BT_STNAME[c.st] || c.st) + '</span>' : '';
+    return '<div class="fboard"><span class="sp">' + lab + '</span><span><img src="' + nimg(m.m.n) + '" alt=""><b>' + esc(m.name) + '</b> ' + bar(m) + ' ' + m.hp + '/' + m.max + st(m) + '</span>'
+      + '<span class="sp">vs</span><span><img src="' + nimg(f.m.n) + '" alt=""><b>' + esc(f.name) + '</b> ' + bar(f) + ' ' + Math.round(f.hp / f.max * 100) + '%' + st(f) + '</span></div>' };
+  const fcTxt = (S, fc) => { const rows = [...Object.entries(fc.mv).map(([m, c]) => [m, c]), ...Object.entries(fc.sw).map(([i, c]) => ['Switch to ' + S.sd[1].team[+i].name, c])].sort((a, b) => b[1] - a[1]);
+    return rows.slice(0, 4).map(([m, c]) => esc(m) + ' ' + Math.round(c / fc.n * 100) + '%').join(' · ') };
+  const need = [];
   const node = (n, path) => {
-    const p2 = [...path, n], down = flowDown(p2), end = !n.me ? 'lost' : n.foe < 0 ? 'won' : '';
-    const meSel = `<select data-fl="me" data-id="${n.id}" aria-label="Your Pokémon">${party.map(x => `<option value="${esc(x.row.k)}" ${x.row.k === n.me ? 'selected' : ''}>${esc(x.e.nick || monName(x.e.n))}${down.mine.has(x.row.k) ? ' (fainted)' : ''}</option>`).join('')}<option value="" ${!n.me ? 'selected' : ''}>None left</option></select>`;
-    const foeSel = `<select data-fl="foe" data-id="${n.id}" aria-label="Their Pokémon">${team.map((p, i) => `<option value="${i}" ${i === n.foe ? 'selected' : ''}>${esc(monName(p.n))}${down.theirs.has(i) ? ' (beaten)' : ''}</option>`).join('')}<option value="-1" ${n.foe < 0 ? 'selected' : ''}>All beaten</option></select>`;
-    const meImg = pk.has(n.me) ? `<img src="${nimg(party[pk.get(n.me)].e.n)}" alt="">` : '', foeImg = team[n.foe] ? `<img src="${nimg(team[n.foe].n)}" alt="">` : '';
-    const warn = (pk.has(n.me) && down.mine.has(n.me) ? `${esc(meName(n.me))} has already fainted on this path. ` : '') + (down.theirs.has(n.foe) ? `${esc(monName(team[n.foe].n))} is already beaten on this path.` : '');
+    const p2 = [...path, n], info = all.get(n.id), end = !n.me ? 'lost' : n.foe < 0 ? 'won' : '';
+    const S0 = info && info.S0, mineDown = new Set(S0 ? S0.sd[0].team.filter(c => c.hp <= 0).map(c => c.key) : []), theirsDown = new Set(S0 ? S0.sd[1].team.map((c, i) => c.hp <= 0 ? i : -1).filter(i => i >= 0) : []);
+    const live = !end && info && pk.has(n.me) && team[n.foe] && !mineDown.has(n.me) && !theirsDown.has(n.foe);
+    const meSel = '<select data-fl="me" data-id="' + n.id + '" aria-label="Your Pokémon">' + party.map(x => '<option value="' + esc(x.row.k) + '" ' + (x.row.k === n.me ? 'selected' : '') + '>' + esc(x.e.nick || monName(x.e.n)) + (mineDown.has(x.row.k) ? ' (fainted)' : '') + '</option>').join('') + '<option value="" ' + (!n.me ? 'selected' : '') + '>None left</option></select>';
+    const foeSel = '<select data-fl="foe" data-id="' + n.id + '" aria-label="Their Pokémon">' + team.map((p, i) => '<option value="' + i + '" ' + (i === n.foe ? 'selected' : '') + '>' + esc(monName(p.n)) + (theirsDown.has(i) ? ' (beaten)' : '') + '</option>').join('') + '<option value="-1" ' + (n.foe < 0 ? 'selected' : '') + '>All beaten</option></select>';
+    const meImg = pk.has(n.me) ? '<img src="' + nimg(party[pk.get(n.me)].e.n) + '" alt="">' : '', foeImg = team[n.foe] ? '<img src="' + nimg(team[n.foe].n) + '" alt="">' : '';
+    const warn = (pk.has(n.me) && mineDown.has(n.me) ? esc(meName(n.me)) + ' has already fainted on this path. ' : '') + (theirsDown.has(n.foe) ? esc(monName(team[n.foe].n)) + ' is already beaten on this path.' : '');
     const head = n.kind === 'start' ? '<div class="fcond"><span class="fk">▶</span><b>Start</b></div>'
-      : `<div class="fcond"><span class="fk" aria-hidden="true">${n.kind === 'wins' ? '✓' : n.kind === 'faints' ? '✗' : '?'}</span><input data-fl="cond" data-id="${n.id}" value="${esc(n.cond || '')}" aria-label="What happened"></div>`;
-    return `<li class="fnode ${n.kind}"><div class="fcard">${head}
-      <div class="fvs">${meImg}${meSel}<span class="sp">vs</span>${foeImg}${foeSel}</div>
-      ${warn ? `<div class="sp bko">${warn}</div>` : ''}
-      ${end ? `<div class="fend ${end}">${end === 'won' ? '🏆 Fight won' : 'Run over: no Pokémon left'}</div>` : `<div class="sp fhint">${hint(n)}</div>
-      <input class="fnote" data-fl="note" data-id="${n.id}" value="${esc(n.note || '')}" placeholder="Plan: the move to use, or who to switch to and when">
-      <div class="fbtns"><button class="btn" data-fadd="wins" data-id="${n.id}">+ If ${esc(meName(n.me))} wins</button><button class="btn" data-fadd="faints" data-id="${n.id}">+ If ${esc(meName(n.me))} faints</button><button class="btn" data-fadd="other" data-id="${n.id}">+ Other result</button></div>`}
-      ${n.kind !== 'start' ? `<button class="an fdel" data-fdel="${n.id}" title="Remove this step and everything after it">Remove</button>` : ''}
-    </div>${(n.kids || []).length ? `<ul>${n.kids.map(k => node(k, p2)).join('')}</ul>` : ''}</li>`;
+      : '<div class="fcond"><span class="fk" aria-hidden="true">' + (n.kind === 'wins' ? '✓' : n.kind === 'faints' ? '✗' : '?') + '</span><input data-fl="cond" data-id="' + n.id + '" value="' + esc(n.cond || '') + '" aria-label="What happened"></div>';
+    let turnsHtml = '', nextHtml = '', S = null;
+    if (live) {
+      S = info.S;
+      turnsHtml = info.turns.map(x => { const bS = x.before.S, foeB = nsAct(bS, 1);
+        const bOpts = [['', "AI's likely pick: " + flowActLabel(bS, 1, x.auto.top.v) + ' (' + Math.round(x.auto.top.p * 100) + '%)'], ...foeB.moves.map(m => ['mv:' + m, m]),
+          ...bS.sd[1].team.map((c, i) => [i, c]).filter(([i, c]) => i !== bS.sd[1].a && c.hp > 0).map(([i, c]) => ['sw:' + i, 'Switch to ' + c.name]), ['none', "Can't move"]];
+        return '<li class="fturn"><div class="fthd"><b>Turn ' + (x.ti + 1) + '</b><span>You: <b>' + esc(flowActLabel(bS, 0, x.t.p)) + '</b></span>'
+          + '<label class="sp">They: <select data-ftb="' + x.ti + '" data-id="' + n.id + '" aria-label="What they do on turn ' + (x.ti + 1) + '">' + bOpts.map(([v, l]) => '<option value="' + esc(v) + '" ' + (String(v) === String(x.t.b || '') ? 'selected' : '') + '>' + esc(l) + '</option>').join('') + '</select></label>'
+          + '<button class="an" data-ftdel="' + x.ti + '" data-id="' + n.id + '" title="Remove this turn and the ones after it">Remove</button></div>'
+          + '<ul class="ftfx">' + x.res.steps.map(y => '<li><span class="bthead">' + esc(y.head) + '</span>' + (y.fx.length ? '<ul>' + y.fx.map(z => '<li>' + z + '</li>').join('') + '</ul>' : '') + '</li>').join('') + '</ul></li>' }).join('');
+      const m = nsAct(S, 0), f = nsAct(S, 1), tn = info.turns.length + 1;
+      if (m.hp > 0 && f.hp > 0) {
+        // each of your choices, played out against the AI's likely pick: what they do and where it leaves both sides
+        const seed = flowSeedOf(n.id + ':' + info.turns.length), auto = flowAuto(S, seed ^ 0x5bd1);
+        const rows = flowOpts(S).map(o => { const S2 = flowCl(S), res = flowTurn(S2, o.v, auto.top.v, seed), fxs = res.steps.flatMap(y => [y.head, ...y.fx.map(z => z.replace(/<[^>]+>/g, ''))]);
+          const mine = nsAct(S2, 0), theirs = nsAct(S2, 1), bad = mine.hp <= 0 || (mine.slot === m.slot && mine.hp < m.hp * .5), good = theirs.hp <= 0;
+          return '<div class="fopt ' + (good ? 'good' : bad ? 'bad' : '') + '"><button class="btn" data-ftadd="' + esc(o.v) + '" data-id="' + n.id + '">' + esc(o.label) + ' ▸</button><span class="sp" title="' + esc(fxs.join(' ')) + '">' + flowSum(S, S2, res.first) + '</span></div>' }).join('');
+        nextHtml = '<div class="fnext"><h4>Turn ' + tn + ': your choice</h4><p class="sp">They\'ll most likely use <b>' + esc(flowActLabel(S, 1, auto.top.v)) + '</b> (' + Math.round(auto.top.p * 100) + '%)' + (Object.keys(auto.fc.mv).length + Object.keys(auto.fc.sw).length > 1 ? '. Also: ' + fcTxt(S, auto.fc) : '') + '. Each choice below is played against that, with no luck either way. Pick one to add it as turn ' + tn + '.</p>' + rows + '</div>';
+        const sig = flowPjSig(r, S); need.push({ sig, S }); nextHtml += '<div class="fproj" data-fpj="' + sig + '"><p class="sp">Working out the projection…</p></div>';
+      } else {
+        const fn = f.hp <= 0 ? esc(f.name) + ' faints' : esc(m.name) + ' faints';
+        let nx = ''; if (f.hp <= 0 && nsBench(S.sd[1]).length) { const S2 = flowCl(S), i = flowSeeded(flowSeedOf(n.id + ':next'), () => nsAiReplace(S2, nsAct(S2, 1))); if (i >= 0) nx = ' They\'ll send out <b>' + esc(S.sd[1].team[i].name) + '</b> next (the trainer AI\'s pick).' }
+        nextHtml = '<p class="fdone"><b>' + fn + ' on turn ' + info.turns.length + '.</b>' + nx + ' Add the next step below; it starts from this HP.' + (info.extra ? ' <span class="sp">(' + info.extra + ' later turn' + (info.extra > 1 ? 's are' : ' is') + ' saved but skipped.)</span>' : '') + '</p>';
+      }
+    }
+    const fainted = S && (nsAct(S, 1).hp <= 0 || nsAct(S, 0).hp <= 0);
+    return '<li class="fnode ' + n.kind + '"><div class="fcard">' + head
+      + '<div class="fvs">' + meImg + meSel + '<span class="sp">vs</span>' + foeImg + foeSel + '</div>'
+      + (warn ? '<div class="sp bko">' + warn + '</div>' : '')
+      + (end ? '<div class="fend ' + end + '">' + (end === 'won' ? '🏆 Fight won' : 'Run over: no Pokémon left') + '</div>'
+        : (info && info.turns.length ? '' : '<div class="sp fhint">' + hint(n) + '</div>')
+          + (live ? board(info.S0, 'Coming in') + (turnsHtml ? '<ol class="fturns">' + turnsHtml + '</ol>' + board(S, 'Now') : '') + nextHtml : '')
+          + '<input class="fnote" data-fl="note" data-id="' + n.id + '" value="' + esc(n.note || '') + '" placeholder="Plan: the move to use, or who to switch to and when">'
+          + '<div class="fbtns"><button class="btn ' + (S && nsAct(S, 1).hp <= 0 ? 'primary' : '') + '" data-fadd="wins" data-id="' + n.id + '">+ If ' + esc(S ? nsAct(S, 0).name : meName(n.me)) + ' wins</button><button class="btn ' + (S && nsAct(S, 0).hp <= 0 ? 'primary' : '') + '" data-fadd="faints" data-id="' + n.id + '">+ If ' + esc(S ? nsAct(S, 0).name : meName(n.me)) + ' faints</button><button class="btn" data-fadd="other" data-id="' + n.id + '">+ Other result</button></div>')
+      + (n.kind !== 'start' ? '<button class="an fdel" data-fdel="' + n.id + '" title="Remove this step and everything after it">Remove</button>' : '')
+      + '</div>' + ((n.kids || []).length ? '<ul>' + n.kids.map(k => node(k, p2)).join('') + '</ul>' : '') + '</li>';
   };
-  el.innerHTML = `<section class="card full flowbox" data-sec="pflow"><div class="nhead"><h3>Battle flow</h3>${saved ? '<button class="an" data-freset>Start over</button>' : ''}</div>
-    <p class="sp">Plan the fight as decisions. Start with your lead against theirs and note what to do, then add a step for each result: who comes out next and what to do then. After a win their next Pokémon is filled in from their order, so change it if the AI is likely to send another. The hints are from full HP.</p>
-    <ul class="flow">${node(root, [])}</ul></section>`;
+  el.innerHTML = '<section class="card full flowbox" data-sec="pflow"><div class="nhead"><h3>Battle flow</h3>' + (saved ? '<button class="an" data-freset>Start over</button>' : '') + '</div>'
+    + '<p class="sp">A planned run of the Tracker. Start with your lead against theirs and play it turn by turn: each of your choices shows what they\'ll most likely do back and where it leaves both sides, and picking one adds the turn. Change what they do on any turn if you expect something else. When one side faints, add the next step: it carries on from that HP, with the AI\'s next Pokémon filled in. Use "Other result" to branch into a different line. Turns are planned with no luck (every move hits, no crits, middle damage roll), and everything is saved with this run. The win chances under each step are played out from where its turns leave the fight.</p>'
+    + '<ul class="flow">' + node(root, []) + '</ul></section>';
+  flowPjRun(need);
 }
 function batQueue() { clearTimeout(batTimer); batTimer = setTimeout(batAnalyze, 120) }
 const batOpen = new Set();   // folded sections the player has opened
@@ -4560,7 +4799,8 @@ function batAnalyze() {
   };
   setTimeout(step, 0);
 }
-function batHtml(S, me, foe, fc, options, acc, done, P, B) {
+// mini: the compact version for a Planner battle-flow step (same rows, top 3 options, no explanations)
+function batHtml(S, me, foe, fc, options, acc, done, P, B, mini) {
   const pct = (v, of) => Math.round(v / of * 100), pctTxt = h => `${pct(h.min, h.max0)}–${pct(h.max, h.max0)}%`;
   // with an ability or item in play: the real range, the plain range in parentheses, then what changed it
   const rng = h => !h.o ? `${h.min}–${h.max} <small>(${pctTxt(h)})</small>`
@@ -4598,6 +4838,10 @@ function batHtml(S, me, foe, fc, options, acc, done, P, B) {
     return fxNum(v, v0, fx) + ' ' + fx.map(fxMark).join(' ') };
   const faster = nsSpeed(S, me) > nsSpeed(S, foe) ? 'You move first' : nsSpeed(S, me) < nsSpeed(S, foe) ? `${esc(foe.name)} moves first` : 'Speed tie';
   const TOP = 4, shown = rows.slice(0, TOP), more = rows.slice(TOP);
+  if (mini) { const n3 = rows.slice(0, 3), rest = rows.length - n3.length;
+    return `<div class="fpj"><h4>What ${esc(foe.name)} will do</h4><p class="sp">${faster} (Speed ${spd(me)} vs ${spd(foe)})</p><div class="bfc">${frows || '<p class="empty">No moves listed.</p>'}</div></div>
+      <div class="fpj"><h4>Your best move${done ? '' : ' <small class="sp">working…</small>'}</h4><div class="bopts">${n3.map(orow).join('') || '<p class="empty">Working…</p>'}</div>
+      ${rest > 0 ? `<p class="sp">${rest} more option${rest > 1 ? 's' : ''} rank lower.</p>` : ''}${(options.nope || []).length ? `<p class="sp">Would fail here: ${options.nope.map(x => `<b>${esc(x.mv)}</b> (${esc(x.why)})`).join(', ')}.</p>` : ''}</div>` }
   return `<div class="badvice"><section class="card"><h3>What ${esc(foe.name)} will do</h3><p class="sp">${esc(foe.name)} ${Math.round(foe.hp / foe.max * 100)}% HP vs ${esc(me.name)} ${me.hp}/${me.max} HP · ${faster} (Speed ${spd(me)} vs ${spd(foe)})</p>
       ${foe.conf > 0 ? `<p class="sp">${confTxt(foe, true)} The percentages are what it picks when it does move.</p>` : ''}
       <div class="bfc">${frows || '<p class="empty">No moves listed.</p>'}</div></section>
@@ -5996,6 +6240,8 @@ BD.addEventListener('click', ev => {
   if (bb) { const id = bb.dataset.phide; pHide.has(id) ? pHide.delete(id) : pHide.add(id); store.set('rp-phide', [...pHide]); return batDecorate() }
   if (ph) { ev.preventDefault(); const id = ph.dataset.phide; pHide.has(id) ? pHide.delete(id) : pHide.add(id); store.set('rp-phide', [...pHide]); return batDecorate() }
   const r = curRun(), add = t.closest('[data-fadd]'); if (add) return flowAdd(r, add.dataset.id, add.dataset.fadd);
+  const ta = t.closest('[data-ftadd]'); if (ta) return flowTurnEdit(r, ta.dataset.id, n => n.turns.push({ p: ta.dataset.ftadd, b: '' }));
+  const td = t.closest('[data-ftdel]'); if (td) return flowTurnEdit(r, td.dataset.id, n => { n.turns = n.turns.slice(0, +td.dataset.ftdel) });
   const del = t.closest('[data-fdel]');
   if (del) { const root = flowRoot(r), hit = flowFind(root, del.dataset.fdel); if (!hit || !hit.up) return;
     if ((hit.n.kids || []).length && !confirm('Remove this step and every step after it?')) return;
@@ -6003,7 +6249,8 @@ BD.addEventListener('click', ev => {
   if (t.closest('[data-freset]')) { if (!confirm('Clear this battle flow and start over?')) return; const o = prepGet(r); delete o.flow; prepSet(r, o); return renderFlow() }
 });
 BD.addEventListener('change', ev => {
-  const t = ev.target, f = t.dataset && t.dataset.fl; if (!f) return;
+  const t = ev.target; if (t.dataset && t.dataset.ftb !== undefined) { const i = +t.dataset.ftb; return flowTurnEdit(curRun(), t.dataset.id, n => { if (n.turns[i]) n.turns[i].b = t.value }) }
+  const f = t.dataset && t.dataset.fl; if (!f) return;
   const r = curRun(), root = flowRoot(r) || flowNew(r), hit = flowFind(root, t.dataset.id); if (!hit) return;
   if (f === 'me') hit.n.me = t.value; else if (f === 'foe') hit.n.foe = +t.value; else if (f === 'note') hit.n.note = t.value; else if (f === 'cond') hit.n.cond = t.value;
   flowSave(r, root); if (f === 'me' || f === 'foe') renderFlow();
