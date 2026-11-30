@@ -2841,6 +2841,7 @@ const nsStKind = mv => { const st = NSTAT[mv]; return st ? st.k : '' };
 // would this status move work on foe right now (Gen 4 rules: no Grass powder immunity, no Electric paralysis immunity)?
 // why a status move would fail on foe right now, or '' (it might work)
 function nsWontWork(S, me, foe, mv) {
+  if (mv === 'Fake Out') return me.firstOut ? '' : 'it only works on ' + me.name + "'s first turn out";
   const k = nsStKind(mv), nm = foe.name;
   if (k === 'leech') return foe.seed ? nm + ' is already seeded' : foe.types.includes('Grass') ? "Grass types can't be seeded" : '';
   if (['sleep', 'para', 'brn', 'tox', 'psn', 'yawn'].includes(k) && !nsStatusLands(S, me, foe, mv))
@@ -3251,7 +3252,7 @@ function nsEndTurn(S, R) {
     if (c.ab === 'Speed Boost' && !c.firstOut) nsStage(c, { spe: 1 });
     if (c.taunt > 0) c.taunt--;
     if (c.disabled && --c.disabled.n <= 0) c.disabled = null;
-    c.protNow = false; c.flinch = false; c.hitThisTurn = false; c.took = null; c.firstOut = false;
+    c.protNow = false; c.flinch = false; c.hitThisTurn = false; c.took = null; c.firstOut = !!c.midSw; c.midSw = false;
     nsBerry(S, c);
   });
   S.sd.forEach(sd => { ['ref', 'ls', 'tw', 'sg'].forEach(k => { if (sd[k] > 0) sd[k]-- }) });
@@ -3286,12 +3287,13 @@ function nsDuelNow(S, c, b, switching) {
 }
 // one-on-one from the live state (current HP, stages, hazards, weather): average damage for you, the AI's highest roll for them
 const nsCanHit = c => c.moves.some(mv => MV[mv] && MV[mv].c !== 'St' && MV[mv].p);
+const nsSashUp = c => c.item === 'Focus Sash' && !c.usedItem && c.hp === c.max && c.hp > 1;
 function nsDuelState(S, c, b, switching) {
   let best = null; const fpOk = !nsCanHit(b);
   c.moves.forEach(mv => { const d = MV[mv]; if (!d || d.c === 'St' || NSELFKO.has(mv) || (mv === 'Focus Punch' && !fpOk)) return; const x = nsRolls(S, c, b, mv, false, null); if (!x || !x.mult) return;
     const hits = NHITS2.has(mv) ? 2 : NHITS25.has(mv) ? (c.ab === 'Skill Link' ? 5 : 3) : 1;
     let ev = x.rolls.reduce((a, v) => a + v, 0) / 16 * hits * nsAccOf(S, c, b, mv); if (NRECHARGE.has(mv) || (NCHARGE.has(mv) && c.item !== 'Power Herb')) ev /= 2;
-    if (!best || ev > best.ev) best = { mv, ev, min: x.rolls[0] * hits } });
+    if (!best || ev > best.ev) best = { mv, ev, min: x.rolls[0] * hits, hits } });
   let their = null;
   b.moves.forEach(mv => { const dm = nsAiDmg(S, b, c, mv); if (dm > 0 && (!their || dm > their.dmg)) their = { mv, dmg: dm } });
   const sd = S.sd[c.side], fld = { sr: !!sd.sr, spk: sd.spk || 0, wx: nsWx(S) };
@@ -3304,14 +3306,14 @@ function nsDuelState(S, c, b, switching) {
   const chipAt = k => wxC + stChip(switching ? Object.assign({}, c, { toxN: 0 }) : c, k) + cNet, bChipAt = k => wxB + stChip(b, k) + bNet;
   const chipSum = (f, t) => { let n = 0; for (let k = 1; k <= t; k++) n += f(k); return n };
   // turns until hp runs out taking per-turn hits plus that turn's chip
-  const turnsTo = (hp0, per, f) => { let left = hp0; for (let t = 1; t <= 99; t++) { left -= per + f(t); if (left <= 0) return t } return 99 };
+  const turnsTo = (hp0, per, f, sash) => { let left = hp0; for (let t = 1; t <= 99; t++) { if (t === 1 && sash && per >= left) left = 1; else left -= per; left -= f(t); if (left <= 0) return t } return 99 };
   const chip = chipAt(1);
   let hp = c.hp - entry - (switching && their ? their.dmg : 0);
   if (hp <= 0) return { win: false, left: 0, best, their, entry, dead: true };
   const prio = c.moves.find(mv => { const d = MV[mv]; if (!d || d.c === 'St' || (NPRIO[mv] || 0) <= 0) return false; const x = nsRolls(S, c, b, mv, false, null);
-    return x && x.mult && x.rolls[0] * (NHITS2.has(mv) ? 2 : 1) >= b.hp && nsAccOf(S, c, b, mv) >= .9 && !b.moves.some(m => (NPRIO[m] || 0) > NPRIO[mv]) });
+    return x && x.mult && x.rolls[0] * (NHITS2.has(mv) ? 2 : 1) >= b.hp && !(nsSashUp(b) && !NHITS2.has(mv)) && nsAccOf(S, c, b, mv) >= .9 && !b.moves.some(m => (NPRIO[m] || 0) > NPRIO[mv]) });
   if (prio) return { win: true, left: Math.max(1, hp), hp, tMe: 1, tThem: 99, faster: true, best: { mv: prio, ev: b.hp }, their, entry, prio: true };
-  const tMe = best ? turnsTo(b.hp, best.ev, bChipAt) : 99, tThem = their || chip || chipAt(2) ? turnsTo(hp, their ? their.dmg : 0, chipAt) : 99;
+  const tMe = best ? turnsTo(b.hp, best.ev, bChipAt, best.hits === 1 && nsSashUp(b)) : 99, tThem = their || chip || chipAt(2) ? turnsTo(hp, their ? their.dmg : 0, chipAt, hp === c.max && nsSashUp(c)) : 99;
   const faster = nsSpeed(S, c) > nsSpeed(S, b), win = !!best && (faster ? tMe <= tThem : tMe < tThem);
   const hitsTaken = faster ? tMe - 1 : tMe, left = Math.min(c.max, Math.max(0, hp - (their ? hitsTaken * their.dmg : 0) - chipSum(chipAt, tMe)));
   return { win, left: win ? Math.max(1, left) : 0, hp, tMe, tThem, faster, best, their, entry };
@@ -3380,8 +3382,8 @@ function nsBattle(P, B, opt) {
     if (hs >= 0) (S.planSw = S.planSw || {})[b0.slot] = true;
     const pAct = t === 1 && opt.first ? opt.first : hs >= 0 ? { sw: hs } : { mv: p.charging || p.lock || nsPlayerMove(S, p, b0) }, pMv = pAct.mv;
     b0.lastPick = bAct.mv; p.lastPick = pMv;
-    if (pAct.sw !== undefined) nsEnter(S, 0, pAct.sw, R);
-    if (bAct.sw !== undefined) nsEnter(S, 1, bAct.sw, R);
+    if (pAct.sw !== undefined) { nsEnter(S, 0, pAct.sw, R); nsAct(S, 0).midSw = true }
+    if (bAct.sw !== undefined) { nsEnter(S, 1, bAct.sw, R); nsAct(S, 1).midSw = true }
     const b = nsAct(S, 1), p2 = nsAct(S, 0);
     const acts = pMv ? [{ c: p2, mv: pMv, foe: () => nsAct(S, 1) }] : [];
     if (bAct.mv) acts.push({ c: b, mv: bAct.mv, foe: () => nsAct(S, 0) });
@@ -3544,10 +3546,13 @@ function batBuild(r) {
     const pct = Math.max(0, Math.min(100, +(s.hp ?? 100))); c.hp = pct <= 0 ? 0 : Math.max(1, Math.round(c.max * pct / 100)); c.st = s.st || ''; c.conf = s.cf ? 2 : 0; return c });
   return { P, B, party, team, pa, ba, AL };
 }
+const batChoiceOf = (c, side) => { const mv = side ? BS.blast : BS.plast; return c && mv && /^Choice /.test(c.item || '') && c.moves.includes(mv) ? mv : '' };
 function batPrep(P, B, pa, ba) {
   const p = P[pa], b = B[ba];
   if (p) { Object.assign(p.stg, BS.pstg); p.firstOut = !!BS.pfresh; if (BS.plast && MV[BS.plast]) { p.lastMv = BS.plast; p.lastCls = MV[BS.plast].c === 'St' ? null : MV[BS.plast].c } }
-  if (b) { Object.assign(b.stg, BS.bstg); b.firstOut = !!BS.bfresh }
+  if (b) { Object.assign(b.stg, BS.bstg); b.firstOut = !!BS.bfresh; if (BS.blast && MV[BS.blast]) b.lastMv = BS.blast }
+  // a Choice item holds it to the move it used last until it switches out
+  [[p, BS.plast], [b, BS.blast]].forEach(([c, mv]) => { if (c && mv && /^Choice /.test(c.item || '') && c.moves.includes(mv)) c.choice = mv });
   [...P, ...B].forEach(c => { if (c.st === 'slp') c.slp = 2 + nsR(3); if (c.conf > 0) c.conf = 1 + nsR(4) });   // turns left asleep aren't shown in game
 }
 const batStart = (pa, ba) => ({ a: [pa, ba], wx: BS.wx, wxT: BS.wx ? (+BS.wxT || 5) : 0, sd: BS.sd.map(s => Object.assign({}, s)) });
@@ -3576,6 +3581,8 @@ function batHit(S, A, D, mv) {
   const hits = NHITS2.has(mv) ? 2 : NHITS25.has(mv) ? (A.ab === 'Skill Link' ? 5 : 3) : 1, cp = D.ab === 'Battle Armor' || D.ab === 'Shell Armor' ? 0 : nsCritStage(A, mv);
   const acc = (!d.a ? 1 : Math.min(1, d.a / 100)) * nsActP(A), ko = r => r.filter(v => v * hits >= D.hp).length / 16;
   const h = { min: x.rolls[0] * hits, max: x.rolls[15] * hits, crit: xc ? xc.rolls[15] * hits : 0, hp: D.hp, max0: D.max, ko: acc * ((1 - cp) * ko(x.rolls) + cp * (xc ? ko(xc.rolls) : 0)), hits, mult: x.mult };
+  // Focus Sash at full HP: a single hit leaves it at 1 HP (multi-hit moves still get through)
+  if (hits === 1 && nsSashUp(D) && h.ko > 0) { h.sash = h.ko; h.ko = 0 }
   const srcs = [['aab', A.ab, A, 'ability'], ['ait', A.item, A, 'item'], ['dab', D.ab, D, 'ability'], ['dit', D.item, D, 'item']].filter(z => z[1]);
   if (srcs.length) {
     const hits0 = hits === 5 && A.ab === 'Skill Link' ? 3 : hits, all = Object.fromEntries(srcs.map(z => [z[0], 1])), x0 = nsRolls(S, A, D, mv, false, null, all);
@@ -3675,8 +3682,8 @@ function btAdvance() {
   const act = (side, v) => { if (v === 'none') return { none: true }; if (v === 'conf') return { conf: true }; const [k, x] = v.split(':'); return k === 'sw' ? { sw: +x } : { mv: x } };
   const pA = act(0, tl.p), bA = act(1, tl.b), me0 = nsAct(S, 0), foe0 = nsAct(S, 1);
   // switches happen first, yours then theirs
-  if (pA.sw !== undefined) { nsEnter(S, 0, pA.sw, R); stage(`You switched ${me0.name} out for ${P[pA.sw].name}.`) }
-  if (bA.sw !== undefined) { nsEnter(S, 1, bA.sw, R); stage(`They switched ${foe0.name} out for ${B[bA.sw].name}.`) }
+  if (pA.sw !== undefined) { nsEnter(S, 0, pA.sw, R); P[pA.sw].midSw = true; stage(`You switched ${me0.name} out for ${P[pA.sw].name}.`) }
+  if (bA.sw !== undefined) { nsEnter(S, 1, bA.sw, R); B[bA.sw].midSw = true; stage(`They switched ${foe0.name} out for ${B[bA.sw].name}.`) }
   const acts = [];
   if (pA.mv) acts.push({ c: nsAct(S, 0), mv: pA.mv, out: tl.pOut, sec: tl.pSec, side: 0 });
   if (bA.mv) acts.push({ c: nsAct(S, 1), mv: bA.mv, out: tl.bOut, sec: tl.bSec, side: 1 });
@@ -3688,8 +3695,9 @@ function btAdvance() {
     a.c.flinch = false; a.c.recharge = false;
     const foe = nsAct(S, 1 - a.side), other = acts[1 - idx];
     NSF = { acc: a.out !== 'miss', crit: a.out === 'crit', sec: !!a.sec, hits: 3 };
-    try { nsUseMove(S, a.c, foe, a.mv, { after: idx > 0, hit: !!a.c.hitThisTurn, foeMv: other && other.c.hp > 0 ? other.mv : null, first: a.c.firstOut }, R) } finally { NSF = null }
-    stage(`${a.side ? 'Their' : 'Your'} ${a.c.name} used ${a.mv}${a.out === 'miss' ? ', but it missed' : a.out === 'crit' ? ' (critical hit)' : ''}${a.sec ? ' (added effect)' : ''}.`);
+    const fo = a.c.firstOut;
+    try { nsUseMove(S, a.c, foe, a.mv, { after: idx > 0, hit: !!a.c.hitThisTurn, foeMv: other && other.c.hp > 0 ? other.mv : null, first: fo }, R) } finally { NSF = null }
+    stage(`${a.side ? 'Their' : 'Your'} ${a.c.name} used ${a.mv}${a.mv === 'Fake Out' && !fo ? ", but it failed (it only works on the first turn out)" : a.out === 'miss' ? ', but it missed' : a.out === 'crit' ? ' (critical hit)' : ''}${a.sec ? ' (added effect)' : ''}.`);
   });
   if (pA.none) steps.push({ head: `Your ${me0.name} couldn't move.`, fx: [] });
   [[pA, me0, 'Your'], [bA, foe0, 'Their']].forEach(([x, c, w]) => { if (x.conf && c.hp > 0) { nsDamage(S, c, nsConfDmg(c), R); stage(`${w} ${c.name} hurt itself in confusion.`) } });
@@ -3711,9 +3719,13 @@ function btAdvance() {
   P.forEach(c => { const k = c.key, o = BS.p[k] = BS.p[k] || {}; o.hp = c.hp; o.st = c.st; o.tn = c.st === 'tox' ? c.toxN : 0; o.seed = !!c.seed; o.cf = c.conf > 0 && c === P[S.sd[0].a] });
   B.forEach((c, i) => { BS.b[i].hp = c.hp <= 0 ? 0 : Math.max(1, Math.round(c.hp / c.max * 100)); BS.b[i].st = c.st; BS.b[i].tn = c.st === 'tox' ? c.toxN : 0; BS.b[i].seed = !!c.seed; BS.b[i].cf = c.conf > 0 && i === S.sd[1].a; if (c.usedItem && !c.item) BS.b[i].item = false });
   const pa2 = S.sd[0].a, ba2 = S.sd[1].a;
+  const pWas0 = BS.pa, bWas0 = BS.ba;
   BS.pa = P[pa2] && P[pa2].hp > 0 ? P[pa2].key : (P.find(c => c.hp > 0) || {}).key || ''; BS.ba = ba2;
   BS.pstg = Object.assign({}, P[pa2].stg); BS.bstg = Object.assign({}, B[ba2].stg);
-  BS.pfresh = P[pa2].firstOut; BS.bfresh = !!next || B[ba2].firstOut; BS.plast = pA.mv || BS.plast;
+  const pWas = pWas0, bWas = bWas0;
+  BS.pfresh = P[pa2].firstOut; BS.bfresh = !!next || B[ba2].firstOut;
+  BS.plast = pA.sw !== undefined || P[pa2].key !== pWas ? '' : pA.mv || BS.plast;
+  BS.blast = bA.sw !== undefined || next || ba2 !== bWas ? '' : bA.mv || BS.blast || '';
   BS.wx = S.wx; BS.wxT = S.wx ? S.wxT : 5;
   BS.sd = S.sd.map(sd => ({ sr: sd.sr, spk: sd.spk, tsp: sd.tsp, ref: sd.ref, ls: sd.ls, tw: sd.tw }));
   BS.turn = (BS.turn || 0) + 1;
@@ -3732,7 +3744,7 @@ function renderTurnLog() {
   const r = curRun(), tl = btForm(), { P, B, pa, ba } = batBuild(r);
   if (pa < 0 || ba < 0) { el.innerHTML = ''; return }
   const me = P[pa], foe = B[ba], opt = (v, lab, cur) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(lab)}</option>`;
-  const actSel = (side, c, team, cur) => `<select data-bt="${side ? 'b' : 'p'}"><option value="">— pick —</option><optgroup label="Moves">${c.moves.map(m => opt('mv:' + m, m, cur)).join('')}</optgroup>
+  const actSel = (side, c, team, cur) => `<select data-bt="${side ? 'b' : 'p'}"><option value="">— pick —</option><optgroup label="Moves">${(() => { const ch = batChoiceOf(c, side); return (ch ? [ch] : c.moves).map(m => opt('mv:' + m, m === 'Fake Out' && !(side ? BS.bfresh : BS.pfresh) ? m + ' (fails: not its first turn out)' : ch ? m + ' (locked in by ' + c.item + ')' : m, cur)).join('') })()}</optgroup>
     ${team.some((x, i) => i !== (side ? ba : pa) && x.hp > 0) ? `<optgroup label="Switch">${team.map((x, i) => i !== (side ? ba : pa) && x.hp > 0 ? opt('sw:' + i, 'Switch to ' + x.name, cur) : '').join('')}</optgroup>` : ''}
     ${c.conf > 0 ? opt('conf', 'Hurt itself in confusion', cur) : ''}${opt('none', "Couldn't move (asleep, flinched, paralyzed, recharging)", cur)}</select>`;
   const outSel = (side, cur, secOn) => { const v = side ? tl.b : tl.p, mv = v.startsWith('mv:') ? v.slice(3) : ''; if (!mv) return '';
@@ -3958,7 +3970,7 @@ function renderBattle() {
     <div id="batrec"></div>` : `
     <h3 class="bsect">The fight now</h3>
     <section class="card full"><h3>${esc(dbl && BS.foe2 && batTr(BS.foe2) ? batName1(BS) + ' and ' + batTr(BS.foe2).label : bl)}'s team${dbl ? ' <small class="sp">tick the two in battle</small>' : ''}</h3><div class="bslots">${team.map(bcard).join('')}</div>
-      ${dbl ? dOut(1).map(dstgBox).join('') : bAct ? stgBox('b', bAct, BS.bstg, BS.bfresh) : ''}</section>
+      ${dbl ? dOut(1).map(dstgBox).join('') : bAct ? stgBox('b', bAct, BS.bstg, BS.bfresh, /^Choice /.test(bAct.item || '') ? `<label class="blast" title="Its ${esc(bAct.item)} locks it into this move until it switches out">Their last move<select data-bf="blast">${opt('', '—', BS.blast)}${bAct.moves.map(m => opt(m, m, BS.blast)).join('')}</select></label>` : '') : ''}</section>
     <section class="card full"><h3>Your party${dbl ? ` <small class="sp">tick the ${AL.length ? 'one' : 'two'} in battle</small>` : ''}</h3><div class="bslots">${party.map(pcard).join('')}</div>
       ${dbl ? dOut(0).filter(c => !/^al\d+$/.test(c.key)).map(dstgBox).join('') : pAct ? stgBox('p', pAct, BS.pstg, BS.pfresh, `<label class="blast">Your last move<select data-bf="plast">${opt('', '—', BS.plast)}${pAct.moves.map(m => opt(m, m, BS.plast)).join('')}</select></label>`) : ''}
       ${fold('field', `<b>Field</b>: ${fieldOn.length ? esc(fieldOn.join(', ')) : 'no weather, hazards or screens'}`, `<div class="bfgrid" style="margin-top:8px"><label>Weather<select data-bf="wx">${opt('', 'None', BS.wx)}${opt('sun', 'Sun', BS.wx)}${opt('rain', 'Rain', BS.wx)}${opt('sand', 'Sandstorm', BS.wx)}${opt('hail', 'Hail', BS.wx)}</select></label>
@@ -4293,8 +4305,8 @@ function flowTurn(S, pv, bv, seed) {
     if (me0.charging || me0.lock) pA = { mv: me0.charging || me0.lock };
     if (foe0.charging || foe0.lock) bA = { mv: foe0.charging || foe0.lock };
     me0.lastPick = pA.mv; foe0.lastPick = bA.mv;
-    if (pA.sw !== undefined) { nsEnter(S, 0, pA.sw, FLOWR); stage('You switch ' + me0.name + ' out for ' + P[pA.sw].name + '.') }
-    if (bA.sw !== undefined) { nsEnter(S, 1, bA.sw, FLOWR); stage('They switch ' + foe0.name + ' out for ' + B[bA.sw].name + '.') }
+    if (pA.sw !== undefined) { nsEnter(S, 0, pA.sw, FLOWR); P[pA.sw].midSw = true; stage('You switch ' + me0.name + ' out for ' + P[pA.sw].name + '.') }
+    if (bA.sw !== undefined) { nsEnter(S, 1, bA.sw, FLOWR); B[bA.sw].midSw = true; stage('They switch ' + foe0.name + ' out for ' + B[bA.sw].name + '.') }
     const acts = [];
     if (pA.mv) acts.push({ c: nsAct(S, 0), mv: pA.mv, side: 0 });
     if (bA.mv) acts.push({ c: nsAct(S, 1), mv: bA.mv, side: 1 });
@@ -4307,8 +4319,9 @@ function flowTurn(S, pv, bv, seed) {
         if (a.c.hp <= 0 || nsAct(S, a.side) !== a.c) { steps.push({ head: who + ' fainted before it could use ' + a.mv + '.', fx: [] }); return }
         const why = flowCant(a.c); if (why) { if (a.c.lock) a.c.lock = null; stage(who + ' ' + why + '.'); return }
         const other = acts[1 - idx];
-        nsUseMove(S, a.c, nsAct(S, 1 - a.side), a.mv, { after: idx > 0, hit: !!a.c.hitThisTurn, foeMv: other && other.c.hp > 0 ? other.mv : null, first: a.c.firstOut }, FLOWR);
-        stage(who + ' uses ' + a.mv + '.');
+        const fo = a.c.firstOut;
+        nsUseMove(S, a.c, nsAct(S, 1 - a.side), a.mv, { after: idx > 0, hit: !!a.c.hitThisTurn, foeMv: other && other.c.hp > 0 ? other.mv : null, first: fo }, FLOWR);
+        stage(who + ' uses ' + a.mv + (a.mv === 'Fake Out' && !fo ? ', but it fails (it only works on the first turn out)' : '') + '.');
       });
       if (pA.none) steps.push({ head: 'Your ' + me0.name + " doesn't move.", fx: [] });
       if (bA.none) steps.push({ head: 'Their ' + foe0.name + " doesn't move.", fx: [] });
@@ -4322,7 +4335,7 @@ function flowOpts(S) {
   const me = nsAct(S, 0); if (me.charging || me.lock) return [{ v: 'mv:' + (me.charging || me.lock), label: (me.charging || me.lock) + ' (locked in)' }];
   if (me.recharge) return [{ v: 'none', label: 'Recharge' }];
   const usable = nsUsable(S, me);
-  return [...me.moves.filter((m, i) => usable[i]).map(m => ({ v: 'mv:' + m, label: m })),
+  return [...me.moves.filter((m, i) => usable[i] && (m !== 'Fake Out' || me.firstOut)).map(m => ({ v: 'mv:' + m, label: m })),
     ...S.sd[0].team.map((c, i) => ({ c, i })).filter(x => x.i !== S.sd[0].a && x.c.hp > 0).map(x => ({ v: 'sw:' + x.i, label: 'Switch to ' + x.c.name }))];
 }
 const flowHpTxt = c => c.side === 0 ? c.hp + '/' + c.max : Math.round(c.hp / c.max * 100) + '%';
@@ -4381,7 +4394,7 @@ function flowPjJob(r, S0) {
   if (!me || !foe || me.hp <= 0 || foe.hp <= 0) return { done: true, html: '' };
   const start = () => ({ a: [pa, ba], wx: S.wx, wxT: S.wxT, sd: S.sd.map(sd => ({ sr: sd.sr, spk: sd.spk, tsp: sd.tsp, ref: sd.ref, ls: sd.ls, tw: sd.tw })) });
   const fc = batForecast(S, 1000);
-  const usable = nsUsable(S, me), nope = me.moves.filter((m, i) => usable[i] && MV[m] && MV[m].c === 'St').map(mv => ({ mv, why: nsWontWork(S, me, foe, mv) })).filter(x => x.why), options = [
+  const usable = nsUsable(S, me), nope = me.moves.filter((m, i) => usable[i] && MV[m] && (MV[m].c === 'St' || m === 'Fake Out')).map(mv => ({ mv, why: nsWontWork(S, me, foe, mv) })).filter(x => x.why), options = [
     ...me.moves.filter((m, i) => usable[i] && !nope.some(x => x.mv === m)).map(mv => ({ mv, label: mv })),
     ...P.map((c, i) => ({ c, i })).filter(x => x.i !== pa && x.c.hp > 0).map(x => ({ sw: x.i, label: 'Switch to ' + x.c.name })) ];
   options.nope = nope;
@@ -4775,7 +4788,7 @@ function batAnalyze() {
   const fc = batForecast(S, 2000);
   const mapEl = document.getElementById('batmap'); if (mapEl) mapEl.innerHTML = batMapHtml(batMap(S), 'Battle map from here', 'Decisions from where the fight stands now, through the rest of their team.', 'pmaphere');
   // status moves that would just fail this turn aren't ranked; they're listed with the reason
-  const usable = nsUsable(S, me), nope = me.moves.filter((m, i) => usable[i] && MV[m] && MV[m].c === 'St').map(mv => ({ mv, why: nsWontWork(S, me, foe, mv) })).filter(x => x.why), options = [
+  const usable = nsUsable(S, me), nope = me.moves.filter((m, i) => usable[i] && MV[m] && (MV[m].c === 'St' || m === 'Fake Out')).map(mv => ({ mv, why: nsWontWork(S, me, foe, mv) })).filter(x => x.why), options = [
     ...me.moves.filter((m, i) => usable[i] && !nope.some(x => x.mv === m)).map(mv => ({ mv, label: mv })),
     ...P.map((c, i) => ({ c, i })).filter(x => x.i !== pa && x.c.hp > 0).map(x => ({ sw: x.i, label: 'Switch to ' + x.c.name })) ];
   options.nope = nope;
@@ -4806,7 +4819,7 @@ function batHtml(S, me, foe, fc, options, acc, done, P, B, mini) {
   const rng = h => !h.o ? `${h.min}–${h.max} <small>(${pctTxt(h)})</small>`
     : `<b class="fxv">${h.min}–${h.max}</b> <span class="fx0" title="Without ${esc(h.o.fx.map(z => z.name).join(' and '))}">(${h.o.mult === 0 ? 'no effect' : h.o.min + '–' + h.o.max})</span> <small>· ${pctTxt(h)}</small> ${h.o.fx.map(fxMark).join(' ')}`;
   const noEff = h => h.o ? `No effect <span class="fx0">(${h.o.min}–${h.o.max})</span> ${h.o.fx.map(fxMark).join(' ')}` : 'No effect';
-  const koTxt = h => h.ko >= .995 ? '<span class="bko">Knocks out</span>' : h.ko > 0 ? `<span class="bko">${Math.round(h.ko * 100)}% to knock out</span>` : '';
+  const koTxt = h => h.sash ? `<span class="bgood" title="It's at full HP, so a hit that would knock it out leaves it at 1 HP instead. Chip damage first, or a multi-hit move, gets around it.">Focus Sash: survives at 1 HP</span>` : h.ko >= .995 ? '<span class="bko">Knocks out</span>' : h.ko > 0 ? `<span class="bko">${Math.round(h.ko * 100)}% to knock out</span>` : '';
   // boss forecast
   const fmv = Object.entries(fc.mv).sort((a, b) => b[1] - a[1]), fsw = Object.entries(fc.sw).sort((a, b) => b[1] - a[1]);
   const frows = fmv.map(([mv, c]) => { const h = batHit(S, foe, me, mv), d = MV[mv] || {};
@@ -4848,6 +4861,7 @@ function batHtml(S, me, foe, fc, options, acc, done, P, B, mini) {
     <section class="card"><h3>Your best move${done ? '' : ' <small class="sp">working…</small>'}</h3>
       <p class="sp">Chance to win the fight if you do this now, then keep battling sensibly. Differences of 3% or less are noise.</p>
       ${me.conf > 0 ? `<p class="sp">${confTxt(me)} Switching out cures it.</p>` : ''}
+      ${me.choice ? `<p class="sp">${esc(me.name)}'s ${esc(me.item)} locks it into <b>${esc(me.choice)}</b> until it switches out, so its other moves aren't listed.</p>` : ''}
       <div class="bopts">${shown.map(orow).join('') || '<p class="empty">Working…</p>'}</div>
       ${(options.nope || []).length ? `<p class="sp" style="margin:8px 0 0">Not ranked, because they'd fail this turn: ${options.nope.map(x => `<b>${esc(x.mv)}</b> (${esc(x.why)})`).join(', ')}.</p>` : ''}
       ${more.length ? `<details class="bfold" data-bopen="moreopts" ${batOpen.has('moreopts') ? 'open' : ''}><summary>${more.length} more option${more.length > 1 ? 's' : ''}</summary><div class="bopts">${more.map(orow).join('')}</div></details>` : ''}
@@ -4861,7 +4875,7 @@ function batChange(t) {
   const r = curRun(), f = t.dataset.bf; batState(r);
   if (f === 'boss') { BS = batFresh(r, /^tr:/.test(t.value) ? t.value : +t.value, 0) }
   else if (f === 'v') { BS = batFresh(r, BS.boss, +t.value) }
-  else if (f === 'ba') { BS.b.forEach(x => { x.seed = false; x.cf = false }); BS.ba = +t.dataset.i; BS.bstg = {}; BS.bfresh = true }
+  else if (f === 'ba') { BS.b.forEach(x => { x.seed = false; x.cf = false }); BS.ba = +t.dataset.i; BS.bstg = {}; BS.bfresh = true; BS.blast = '' }
   else if (f === 'pa') { Object.values(BS.p).forEach(x => { x.seed = false; x.cf = false }); BS.pa = t.dataset.k; BS.pstg = {}; BS.pfresh = true; BS.plast = '' }
   else if (f === 'bhp') BS.b[+t.dataset.i].hp = t.value === '' ? 100 : Math.max(0, Math.min(100, +t.value));
   else if (f === 'bst') { BS.b[+t.dataset.i].st = t.value; BS.b[+t.dataset.i].tn = 0 }
@@ -4874,6 +4888,7 @@ function batChange(t) {
   else if (f === 'stg') { const o = t.dataset.who === 'b' ? BS.bstg : BS.pstg; o[t.dataset.k] = +t.value }
   else if (f === 'bfresh' || f === 'pfresh') BS[f] = t.checked;
   else if (f === 'plast') BS.plast = t.value;
+  else if (f === 'blast') BS.blast = t.value;
   else if (f === 'wx') { BS.wx = t.value; BS.wxT = /sun|rain|sand|hail/.test(t.value) && batTeam(r).some(p => ['Drought', 'Drizzle', 'Sand Stream', 'Snow Warning'].includes(abName((p.ab || '').replace(/ \(.*\)$/, '')))) ? 99 : 5 }
   else if (f === 'wxT') BS.wxT = +t.value;
   else if (f === 'biv') { nCalc.biv = +t.value; store.set('rp-ncalc', nCalc) }
