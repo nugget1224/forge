@@ -2138,7 +2138,7 @@ function bossMonHtml(p, party) {
 // fix a regular trainer's guessed moves from what you saw it use
 function trMvEditor(p, m) {
   // same lists as your own Pokémon's move menus: level-up, TM / HM, and what it learned before evolving
-  const fixed = !!trMvFix[p.trk], cur = [0, 1, 2, 3].map(i => (p.mv || [])[i] || ''), opts = sel => nMoveOptions(m, { n: p.n }, sel);
+  const fixed = !!trMvFix[p.trk], cur = [0, 1, 2, 3].map(i => (p.mv || [])[i] || ''), opts = sel => nMoveOptions(m, { n: p.n }, sel, true);
   return `<details class="trmved"><summary>${fixed ? '<b>Moves set by you</b>' : 'Moves are a guess (its last four level-up moves)'} · Edit</summary>
     <p class="sp">The notes don't list this trainer's moves. If you saw it use something else, set its moves here. The Planner, Tracker and Trainers ahead all use them (saved in this browser).</p>
     <div class="trmvsel">${cur.map((mv, i) => `<select data-trmv="${esc(p.trk)}" data-i="${i}" aria-label="Move ${i + 1}">${opts(mv)}</select>`).join('')}</div>
@@ -3050,10 +3050,13 @@ function nsEnter(S, side, i, R) {
   if (wx) { S.wx = wx; S.wxT = 99 }
   nsBerry(S, c);
 }
+const NINVHIT = { Fly: ['Gust', 'Twister', 'Thunder', 'Sky Uppercut'], Bounce: ['Gust', 'Twister', 'Thunder', 'Sky Uppercut'], Dig: ['Earthquake', 'Magnitude', 'Fissure'], Dive: ['Surf', 'Whirlpool'] };
+const NINVWHERE = { Fly: 'up in the air', Bounce: 'up in the air', Dig: 'underground', Dive: 'underwater' };
+const nsOutOfReach = (A, D, mv) => !!D.invuln && A.ab !== 'No Guard' && D.ab !== 'No Guard' && !(NINVHIT[D.charging] || []).includes(mv);
 function nsAccuracy(S, A, D, mv, movedAfter) {
+  if (nsOutOfReach(A, D, mv)) return false;
   if (NSF && NSF.acc !== undefined) return NSF.acc;
   const d = MV[mv]; if (!d.a || A.ab === 'No Guard' || D.ab === 'No Guard') return true;
-  if (D.invuln) return false;
   const wx = nsWx(S);
   if (mv === 'Thunder' && wx === 'rain') return true;
   if (mv === 'Blizzard' && wx === 'hail') return true;
@@ -3542,6 +3545,9 @@ function batBuild(r) {
   let ba = BS.ba; if (!B[ba] || B[ba].hp <= 0) ba = B.findIndex(c => c.hp > 0);
   P.forEach((c, i) => { if (i !== pa) c.seed = false }); B.forEach((c, i) => { if (i !== ba) c.seed = false });
   if (!BS.dbl) { P.forEach((c, i) => { if (i !== pa) c.conf = 0 }); B.forEach((c, i) => { if (i !== ba) c.conf = 0 }) }
+  // a two-turn move started last turn, or a recharge owed (only the Pokémon out can be mid-move)
+  const mid = (c, o, on) => { if (!on || !o) return; if (o.chg && c.moves.includes(o.chg)) { c.charging = o.chg; c.invuln = NINVULN.has(o.chg) } if (o.rch) c.recharge = true };
+  if (!BS.dbl) { P.forEach((c, i) => mid(c, BS.p[c.key], i === pa)); B.forEach((c, i) => mid(c, BS.b[i], i === ba)) }
   const AL = batAlly().map((p, i) => { const c = nsMake(nBossMon(p, +nCalc.biv), (p.mv || []).filter(Boolean), 0, party.length + i, 'al' + i), s = (BS.al || [])[i] || {};
     const pct = Math.max(0, Math.min(100, +(s.hp ?? 100))); c.hp = pct <= 0 ? 0 : Math.max(1, Math.round(c.max * pct / 100)); c.st = s.st || ''; c.conf = s.cf ? 2 : 0; return c });
   return { P, B, party, team, pa, ba, AL };
@@ -3680,7 +3686,9 @@ function btAdvance() {
   // undo point: the board as it was
   BS.hist = [JSON.stringify(Object.assign({}, BS, { hist: undefined, log: undefined })), ...(BS.hist || [])].slice(0, 15);
   const act = (side, v) => { if (v === 'none') return { none: true }; if (v === 'conf') return { conf: true }; const [k, x] = v.split(':'); return k === 'sw' ? { sw: +x } : { mv: x } };
-  const pA = act(0, tl.p), bA = act(1, tl.b), me0 = nsAct(S, 0), foe0 = nsAct(S, 1);
+  const me0 = nsAct(S, 0), foe0 = nsAct(S, 1), forced = c => c.charging ? { mv: c.charging } : c.recharge ? { rch: true } : null;
+  const pA = forced(me0) || act(0, tl.p), bA = forced(foe0) || act(1, tl.b);
+  [[pA, me0, 'Your'], [bA, foe0, 'Their']].forEach(([x, c, w]) => { if (x.rch) { c.recharge = false; steps.push({ head: w + ' ' + c.name + ' must recharge.', fx: [] }) } });
   // switches happen first, yours then theirs
   if (pA.sw !== undefined) { nsEnter(S, 0, pA.sw, R); P[pA.sw].midSw = true; stage(`You switched ${me0.name} out for ${P[pA.sw].name}.`) }
   if (bA.sw !== undefined) { nsEnter(S, 1, bA.sw, R); B[bA.sw].midSw = true; stage(`They switched ${foe0.name} out for ${B[bA.sw].name}.`) }
@@ -3693,11 +3701,14 @@ function btAdvance() {
     if (a.c.hp <= 0 || nsAct(S, a.side) !== a.c) { steps.push({ head: `${a.side ? 'Their' : 'Your'} ${a.c.name} fainted before it could use ${a.mv}.`, fx: [] }); return }
     if (a.c.st === 'slp' && a.mv !== 'Sleep Talk' && a.mv !== 'Snore') { a.c.st = ''; snap = btSnap(S); steps.push({ head: `${a.side ? 'Their' : 'Your'} ${a.c.name} woke up.`, fx: [] }) }
     a.c.flinch = false; a.c.recharge = false;
-    const foe = nsAct(S, 1 - a.side), other = acts[1 - idx];
+    const foe = nsAct(S, 1 - a.side), other = acts[1 - idx], striking = a.c.charging === a.mv, away = nsOutOfReach(a.c, foe, a.mv) && MV[a.mv] && MV[a.mv].c !== 'St' ? NINVWHERE[foe.charging] : '';
     NSF = { acc: a.out !== 'miss', crit: a.out === 'crit', sec: !!a.sec, hits: 3 };
     const fo = a.c.firstOut;
     try { nsUseMove(S, a.c, foe, a.mv, { after: idx > 0, hit: !!a.c.hitThisTurn, foeMv: other && other.c.hp > 0 ? other.mv : null, first: fo }, R) } finally { NSF = null }
-    stage(`${a.side ? 'Their' : 'Your'} ${a.c.name} used ${a.mv}${a.mv === 'Fake Out' && !fo ? ", but it failed (it only works on the first turn out)" : a.out === 'miss' ? ', but it missed' : a.out === 'crit' ? ' (critical hit)' : ''}${a.sec ? ' (added effect)' : ''}.`);
+    const who = `${a.side ? 'Their' : 'Your'} ${a.c.name}`;
+    if (a.c.charging === a.mv && !striking) { stage(`${who} started ${a.mv}${NINVWHERE[a.mv] ? ' and is ' + NINVWHERE[a.mv] : ''}. It strikes next turn.`); return }
+    if (away) { stage(`${who} used ${a.mv}, but ${foe.name} is ${away}, so it missed.`); return }
+    stage(`${who} used ${a.mv}${striking ? ' (second turn)' : ''}${a.mv === 'Fake Out' && !fo ? ", but it failed (it only works on the first turn out)" : a.out === 'miss' ? ', but it missed' : a.out === 'crit' ? ' (critical hit)' : ''}${a.sec ? ' (added effect)' : ''}.`);
   });
   if (pA.none) steps.push({ head: `Your ${me0.name} couldn't move.`, fx: [] });
   [[pA, me0, 'Your'], [bA, foe0, 'Their']].forEach(([x, c, w]) => { if (x.conf && c.hp > 0) { nsDamage(S, c, nsConfDmg(c), R); stage(`${w} ${c.name} hurt itself in confusion.`) } });
@@ -3716,8 +3727,8 @@ function btAdvance() {
   if (next) effects.push(`They'll send out <b>${next}</b> next (the trainer AI's pick). Change it under their team if they chose differently.`);
   if (pNow.hp <= 0 && nsBench(S.sd[0]).length) effects.push('<b>Pick who you send in next</b> under Your party.');
   // write the new state back to the board
-  P.forEach(c => { const k = c.key, o = BS.p[k] = BS.p[k] || {}; o.hp = c.hp; o.st = c.st; o.tn = c.st === 'tox' ? c.toxN : 0; o.seed = !!c.seed; o.cf = c.conf > 0 && c === P[S.sd[0].a] });
-  B.forEach((c, i) => { BS.b[i].hp = c.hp <= 0 ? 0 : Math.max(1, Math.round(c.hp / c.max * 100)); BS.b[i].st = c.st; BS.b[i].tn = c.st === 'tox' ? c.toxN : 0; BS.b[i].seed = !!c.seed; BS.b[i].cf = c.conf > 0 && i === S.sd[1].a; if (c.usedItem && !c.item) BS.b[i].item = false });
+  P.forEach(c => { const k = c.key, o = BS.p[k] = BS.p[k] || {}; o.hp = c.hp; o.st = c.st; o.tn = c.st === 'tox' ? c.toxN : 0; o.seed = !!c.seed; o.cf = c.conf > 0 && c === P[S.sd[0].a]; o.chg = c === P[S.sd[0].a] && c.hp > 0 && c.charging || ''; o.rch = c === P[S.sd[0].a] && c.hp > 0 && !!c.recharge });
+  B.forEach((c, i) => { BS.b[i].hp = c.hp <= 0 ? 0 : Math.max(1, Math.round(c.hp / c.max * 100)); BS.b[i].st = c.st; BS.b[i].tn = c.st === 'tox' ? c.toxN : 0; BS.b[i].seed = !!c.seed; BS.b[i].cf = c.conf > 0 && i === S.sd[1].a; BS.b[i].chg = i === S.sd[1].a && c.hp > 0 && c.charging || ''; BS.b[i].rch = i === S.sd[1].a && c.hp > 0 && !!c.recharge; if (c.usedItem && !c.item) BS.b[i].item = false });
   const pa2 = S.sd[0].a, ba2 = S.sd[1].a;
   const pWas0 = BS.pa, bWas0 = BS.ba;
   BS.pa = P[pa2] && P[pa2].hp > 0 ? P[pa2].key : (P.find(c => c.hp > 0) || {}).key || ''; BS.ba = ba2;
@@ -3743,8 +3754,13 @@ function renderTurnLog() {
   if (BS.dbl) return renderDblLog(el);
   const r = curRun(), tl = btForm(), { P, B, pa, ba } = batBuild(r);
   if (pa < 0 || ba < 0) { el.innerHTML = ''; return }
+  const ms = BS.p[P[pa] ? P[pa].key : ''] || {}, fs0 = BS.b[ba] || {};
+  [[ms, 'p'], [fs0, 'b']].forEach(([o, k]) => { const v = o.chg ? 'mv:' + o.chg : o.rch ? 'none' : ''; if (v) tl[k] = v });
   const me = P[pa], foe = B[ba], opt = (v, lab, cur) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(lab)}</option>`;
-  const actSel = (side, c, team, cur) => `<select data-bt="${side ? 'b' : 'p'}"><option value="">— pick —</option><optgroup label="Moves">${(() => { const ch = batChoiceOf(c, side); return (ch ? [ch] : c.moves).map(m => opt('mv:' + m, m === 'Fake Out' && !(side ? BS.bfresh : BS.pfresh) ? m + ' (fails: not its first turn out)' : ch ? m + ' (locked in by ' + c.item + ')' : m, cur)).join('') })()}</optgroup>
+  const actSel = (side, c, team, cur) => { const o = side ? fs0 : ms; if (o.chg) return `<select data-bt="${side ? 'b' : 'p'}" disabled><option value="mv:${esc(o.chg)}" selected>${esc(o.chg)}: second turn, it strikes</option></select>`;
+    if (o.rch) return `<select data-bt="${side ? 'b' : 'p'}" disabled><option value="none" selected>Must recharge (can't move)</option></select>`;
+    return actSel0(side, c, team, cur) };
+  const actSel0 = (side, c, team, cur) => `<select data-bt="${side ? 'b' : 'p'}"><option value="">— pick —</option><optgroup label="Moves">${(() => { const ch = batChoiceOf(c, side); return (ch ? [ch] : c.moves).map(m => opt('mv:' + m, m === 'Fake Out' && !(side ? BS.bfresh : BS.pfresh) ? m + ' (fails: not its first turn out)' : ch ? m + ' (locked in by ' + c.item + ')' : m, cur)).join('') })()}</optgroup>
     ${team.some((x, i) => i !== (side ? ba : pa) && x.hp > 0) ? `<optgroup label="Switch">${team.map((x, i) => i !== (side ? ba : pa) && x.hp > 0 ? opt('sw:' + i, 'Switch to ' + x.name, cur) : '').join('')}</optgroup>` : ''}
     ${c.conf > 0 ? opt('conf', 'Hurt itself in confusion', cur) : ''}${opt('none', "Couldn't move (asleep, flinched, paralyzed, recharging)", cur)}</select>`;
   const outSel = (side, cur, secOn) => { const v = side ? tl.b : tl.p, mv = v.startsWith('mv:') ? v.slice(3) : ''; if (!mv) return '';
@@ -4398,6 +4414,7 @@ function flowPjJob(r, S0) {
     ...me.moves.filter((m, i) => usable[i] && !nope.some(x => x.mv === m)).map(mv => ({ mv, label: mv })),
     ...P.map((c, i) => ({ c, i })).filter(x => x.i !== pa && x.c.hp > 0).map(x => ({ sw: x.i, label: 'Switch to ' + x.c.name })) ];
   options.nope = nope;
+  if (me.charging || me.recharge) { options.length = 0; options.nope = []; options.push({ mv: me.charging || me.moves[0], label: me.charging ? me.charging + ' (second turn)' : "Recharge (can't move)" }) }
   const acc = options.map(() => ({ n: 0, win: 0, dead: 0, dead2: 0, meDie1: 0, foeKO1: 0, stall: 0 })), sac = sacOf(r);
   const job = { S, me, foe, fc, options, acc, P, B, oi: 0, done: !options.length, html: '' };
   job.run = oi => {
@@ -4792,6 +4809,7 @@ function batAnalyze() {
     ...me.moves.filter((m, i) => usable[i] && !nope.some(x => x.mv === m)).map(mv => ({ mv, label: mv })),
     ...P.map((c, i) => ({ c, i })).filter(x => x.i !== pa && x.c.hp > 0).map(x => ({ sw: x.i, label: 'Switch to ' + x.c.name })) ];
   options.nope = nope;
+  if (me.charging || me.recharge) { options.length = 0; options.nope = []; options.push({ mv: me.charging || me.moves[0], label: me.charging ? me.charging + ' (second turn)' : "Recharge (can't move)" }) }
   const K = 300, acc = options.map(() => ({ n: 0, win: 0, dead: 0, dead2: 0, meDie1: 0, foeKO1: 0, stall: 0 })), sac = sacOf(r);
   const run = (oi) => {
     const P2 = P.map(batCp), B2 = B.map(batCp); batPrep(P2, B2, pa, ba);
@@ -4875,8 +4893,8 @@ function batChange(t) {
   const r = curRun(), f = t.dataset.bf; batState(r);
   if (f === 'boss') { BS = batFresh(r, /^tr:/.test(t.value) ? t.value : +t.value, 0) }
   else if (f === 'v') { BS = batFresh(r, BS.boss, +t.value) }
-  else if (f === 'ba') { BS.b.forEach(x => { x.seed = false; x.cf = false }); BS.ba = +t.dataset.i; BS.bstg = {}; BS.bfresh = true; BS.blast = '' }
-  else if (f === 'pa') { Object.values(BS.p).forEach(x => { x.seed = false; x.cf = false }); BS.pa = t.dataset.k; BS.pstg = {}; BS.pfresh = true; BS.plast = '' }
+  else if (f === 'ba') { BS.b.forEach(x => { x.seed = false; x.cf = false; x.chg = ''; x.rch = false }); BS.ba = +t.dataset.i; BS.bstg = {}; BS.bfresh = true; BS.blast = '' }
+  else if (f === 'pa') { Object.values(BS.p).forEach(x => { x.seed = false; x.cf = false; x.chg = ''; x.rch = false }); BS.pa = t.dataset.k; BS.pstg = {}; BS.pfresh = true; BS.plast = '' }
   else if (f === 'bhp') BS.b[+t.dataset.i].hp = t.value === '' ? 100 : Math.max(0, Math.min(100, +t.value));
   else if (f === 'bst') { BS.b[+t.dataset.i].st = t.value; BS.b[+t.dataset.i].tn = 0 }
   else if (f === 'btn') BS.b[+t.dataset.i].tn = Math.max(0, Math.min(15, +t.value || 0));
@@ -6612,7 +6630,8 @@ function nEvoSelect(e, attrs = 'class="pevo" data-f="evo"') {
   return `<select ${attrs} aria-label="Evolve" title="Record an evolution"><option value="">${kids.length ? 'Evolve…' : 'Evolved'}</option>${kids.map(c => `<option value="${c.num}">→ ${esc(c.n)}${c.m ? ' (' + esc(c.m) + ')' : ''}</option>`).join('')}${h.parent ? `<option value="${h.parent.num}">↩ Back to ${esc(h.parent.n)}</option>` : ''}</select>`;
 }
 // moves for a card: its own list, then anything its earlier stages could learn, then a saved move that's in neither
-function nMoveOptions(m, e, sel) {
+// any: also list every other move (tutor, egg and event moves aren't in the learnsets), for trainers' Pokémon
+function nMoveOptions(m, e, sel, any) {
   const own = learnable(m), have = new Set([...own.lu, ...own.tm].map(x => x[0])), pre = [];
   for (let node = nEvoNode(e.n); node && node.parent; node = nEvoNode(node.parent.num)) {
     const pm = mons[node.parent.num - 1]; if (!pm) break;
@@ -6621,7 +6640,8 @@ function nMoveOptions(m, e, sel) {
   const opt = ([mv, how]) => { const d = MV[mv] || {}; return `<option value="${esc(mv)}" ${mv === sel ? 'selected' : ''}>${esc(mv)} · ${d.t || '?'}${d.p ? ' ' + d.p : ''} (${esc(how)})</option>` };
   return `<option value="">— move —</option><optgroup label="Level-up">${own.lu.map(opt).join('')}</optgroup>${own.tm.length ? `<optgroup label="TM / HM">${own.tm.map(opt).join('')}</optgroup>` : ''}`
     + (pre.length ? `<optgroup label="Learned before evolving">${pre.map(opt).join('')}</optgroup>` : '')
-    + (sel && !have.has(sel) ? `<optgroup label="Other">${opt([sel, 'not in its list'])}</optgroup>` : '');
+    + (any ? `<optgroup label="Any other move (tutor, egg, event)">${Object.keys(MV).filter(mv => !have.has(mv)).sort().map(mv => opt([mv, 'other'])).join('')}</optgroup>`
+      : sel && !have.has(sel) ? `<optgroup label="Other">${opt([sel, 'not in its list'])}</optgroup>` : '');
 }
 function nEvolve(e, to) {
   if (!mons[to - 1] || to === e.n) return;
