@@ -6391,7 +6391,7 @@ function nLog(e) {
   // the first level ever logged is usually right after the catch, before any battles; it can be unticked in the log
   // t: when the level was first logged (older entries have none; the EV log places those by their EVs)
   if (Object.keys(st).length) e.hist.push(Object.assign({ lv: +e.lv, n: e.n, st, fresh: prev ? !!prev.fresh : first }, prev ? (prev.t ? { t: prev.t } : {}) : { t: Date.now() },
-    e.evTrack ? { ev: evSnap(e) } : prev && prev.ev ? { ev: prev.ev } : {}));
+    prev && prev.ev ? { ev: prev.ev } : e.evTrack ? { ev: evSnap(e) } : {}));
   e.hist.sort((a, b) => a.lv - b.lv);
 }
 // the card's current level and stats back to its highest logged level (after that level is removed from the log)
@@ -7264,10 +7264,11 @@ const evWhen = t => new Date(t).toLocaleString([], { month: 'short', day: 'numer
 let evLogOpen = false;   // keep the EV log open across re-renders (e.g. after a revert)
 // the EV log (newest first) with the logged levels slotted in: by when the level was logged, else by the EVs it had then
 function evLogRows(e) {
-  const log = e.evlog || [], hist = (e.hist || []).filter(h => +h.lv).sort((a, b) => a.lv - b.lv);
+  const log = e.evlog || [], hist0 = (e.hist || []).filter(h => +h.lv), hist = hist0.map((h, i) => [h, i]).sort((a, b) => a[0].lv - b[0].lv || (a[0].n === e.n) - (b[0].n === e.n) || a[1] - b[1]).map(x => x[0]);
   let cur = evTotal(e.evs); const after = log.map(x => { const a = cur; cur -= evTotal(x.got); return a });
   const pos = h => { const i = h.t ? log.findIndex(x => x.t <= h.t) : h.ev ? after.findIndex(a => a <= evTotal(h.ev)) : -1; return i < 0 ? log.length : i };
   const lvs = hist.map((h, i) => ({ h, at: pos(h), first: !i, evo: i && h.n && hist[i - 1].n && h.n !== hist[i - 1].n }));
+  for (let i = lvs.length - 2; i >= 0; i--) lvs[i].at = Math.max(lvs[i].at, lvs[i + 1].at);
   const when = t => t ? `<span class="evwhen">${esc(evWhen(t))}</span>` : '';
   const lvRow = x => `<li class="evlv">${when(x.h.t)}${x.first ? `Logged at Lv. ${x.h.lv}` : x.evo ? `Evolved into ${esc(monName(x.h.n))} · Lv. ${x.h.lv}` : `Level up: Lv. ${x.h.lv}`}</li>`;
   const out = [];
@@ -7367,7 +7368,8 @@ function ivPush() {
   const lk = ivLinked(); if (!lk) return; const { run, e } = lk;
   const rows = IVS.rows.filter(r => +r.lv);
   let was = 0; try { was = JSON.parse(IVS.sync || '[]').filter(x => (x.n || e.n) === e.n).reduce((m, x) => Math.max(m, +x.lv), 0) } catch (err) {}
-  e.hist = rows.map(r => Object.assign({ lv: +r.lv, n: r.n || e.n, st: Object.fromEntries(Object.entries(r.st || {}).filter(([, v]) => +v)), fresh: !!r.fresh },
+  const tOf = r => { const h = (e.hist || []).find(x => +x.lv === +r.lv && (x.n || e.n) === (r.n || e.n)); return h && h.t ? { t: h.t } : {} };
+  e.hist = rows.map(r => Object.assign({ lv: +r.lv, n: r.n || e.n, st: Object.fromEntries(Object.entries(r.st || {}).filter(([, v]) => +v)), fresh: !!r.fresh }, tOf(r),
     Object.keys(r.ev || {}).length ? { ev: Object.assign({}, r.ev) } : {})).filter(x => Object.keys(x.st).length).sort((a, b) => a.lv - b.lv);
   e.nat = IVS.nat; e.ch = IVS.ch; e.hpt = IVS.hpt || '';
   const top = e.hist.filter(x => (x.n || e.n) === e.n).sort((a, b) => b.lv - a.lv)[0];
