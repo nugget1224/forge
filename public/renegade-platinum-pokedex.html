@@ -1,4 +1,6 @@
 <title>Renegade Platinum Pokédex</title>
+<script>(function () { var here = 'rp', want; try { want = localStorage.getItem('forge-dex-game') } catch (e) {}
+  if (want && want !== here && !/[?&]stay\b/.test(location.search)) location.replace(want === 'azoth' ? '/azoth-pokedex.html' : '/renegade-platinum-pokedex.html') })();</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -156,6 +158,8 @@ tr:last-child td { border-bottom: 0 }
 .vrow { display: grid; grid-template-columns: 9.5em 1fr; gap: 8px; align-items: center; padding: 2px 0 }
 .vrow > .chip { justify-self: start }
 .ver.views { margin-left: auto }
+.gamesel { display: inline-flex; align-items: center; gap: 6px; font: 600 .78rem var(--font-body); color: var(--muted) }
+.gamesel select { font: 600 .8rem var(--font-body); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px }
 .views + .ver { margin-left: 0 }
 .lgroup { position: sticky; top: 0; z-index: 1; background: var(--panel); font: 700 .68rem var(--font-body); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: 8px 12px 6px; border-bottom: 1px solid var(--line) }
 .rrow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--line); width: 100%; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer }
@@ -446,7 +450,14 @@ div.an { display: flex; gap: 2px; cursor: default }
 .ndiv.bfav { color: #c99400; padding-top: 4px }
 .nzone .ndiv + .pslots { margin-top: 8px }
 .bfavhint { margin: 0 0 8px }
-.pacts button[data-to="dead"]:hover { border-color: var(--chg); color: var(--chg) }
+.pacts button[data-to="dead"]:hover, .pacts button[data-to="release"]:hover { border-color: var(--chg); color: var(--chg) }
+.nmode { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px }
+.nmode button { font: 600 .8rem var(--font-body); border: 1px solid var(--line); background: var(--panel); color: var(--muted); padding: 5px 12px; border-radius: 999px; cursor: pointer }
+.nmode button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+.naddmon { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end }
+.naddmon label { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; color: var(--muted); flex: 1 1 130px; min-width: 0 }
+.naddmon label:nth-child(2) { flex: 0 1 80px }
+.naddmon input, .naddmon select { font: inherit; font-size: .9rem; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; width: 100%; min-width: 0 }
 .pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px }
 .pgrid.nl { grid-template-columns: 1fr 76px }
 .tslot label small { text-transform: none; letter-spacing: 0; font-size: .66rem }
@@ -1184,6 +1195,7 @@ section.ncoll h3 { margin-bottom: 0 !important }
       <button id="view-bat" aria-pressed="false">Tracker</button>
       <button id="view-guide" aria-pressed="false">Guide</button>
     </div>
+    <label class="gamesel">Game<select id="gamesel" aria-label="Game being played"><option value="rp">Renegade Platinum</option><option value="azoth">Azoth (River Edition)</option></select></label>
     <div class="ver" role="group" aria-label="Patch version">
       <button id="v-complete" aria-pressed="true">Complete</button>
       <button id="v-classic" aria-pressed="false">Classic</button>
@@ -1304,6 +1316,11 @@ const pad = n => String(n).padStart(3, '0');
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v) } catch (e) { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) {} } };
 
 let ver = store.get('rp-ver', 'complete');
+// which game this page is: the Azoth page is built from this file by tools/azoth/build.js and sets these differently
+// GEN: battle rules by generation (crit damage and odds, paralysis, confusion, sleep, Explosion). MEGASTONE: item -> { species #: Mega form # }
+const GAME = 'rp', GEN = 4, MEGASTONE = {};
+(() => { const g = document.getElementById('gamesel'); if (!g) return; g.value = GAME;
+  g.onchange = () => { try { localStorage.setItem('forge-dex-game', g.value) } catch (e) {} location.href = g.value === 'azoth' ? '/azoth-pokedex.html' : '/renegade-platinum-pokedex.html' } })();
 let cur = store.get('rp-cur', 392);
 let shiny = false;
 
@@ -1410,6 +1427,12 @@ function evoTree(node, curNum) {
   return `<div class="evo">${sub(node)}</div>`;
 }
 
+// base form -> its Megas, drawn with the evolution tree's pieces
+function megaHtml(m) {
+  const base = m.megaOf ? mons[m.megaOf - 1] : m; if (!base || !(base.mega || []).length) return '';
+  const node = { n: base.name, num: base.num, k: base.mega.filter(x => mons[x.to - 1]).map(x => ({ n: mons[x.to - 1].name, num: x.to, m: x.move ? 'Knowing ' + x.move : x.item ? 'Holding ' + x.item : 'Mega Evolves', k: [] })) };
+  return `<section class="card full"><h3>Mega Evolution</h3>${evoTree(node, m.num)}<p class="sp" style="margin:8px 0 0">In battle, with the Key Stone${GAME === 'azoth' ? " and the species' aura from its quest" : ''}. It changes back after the battle.</p></section>`;
+}
 function renderDetail() {
   const m = mons.find(x => x.num === cur) || mons[0];
   const v = m.v[ver], f = m.f[ver];
@@ -1421,7 +1444,7 @@ function renderDetail() {
   }).join('');
   const abil = v.abilities.filter((a, i, arr) => arr.indexOf(a) === i);
   const oldAb = f.abilities;
-  const abHtml = abil.map((a, i) => `<div class="a"><span class="slot">Slot ${i + 1}</span><span class="an">${esc(a === 'Intimdate' ? 'Intimidate' : a)}</span>${oldAb && !oldAb.includes(a) ? '<span class="tag">New</span>' : ''}${ABD[a] ? `<span class="ad">${esc(ABD[a])}</span>` : ''}</div>`).join('')
+  const abHtml = abil.map((a, i) => `<div class="a"><span class="slot">${m.hid && a === m.hid && i > 0 ? 'Hidden' : 'Slot ' + (i + 1)}</span><span class="an">${esc(a === 'Intimdate' ? 'Intimidate' : a)}</span>${oldAb && !oldAb.includes(a) ? '<span class="tag">New</span>' : ''}${ABD[a] ? `<span class="ad">${esc(ABD[a])}</span>` : ''}</div>`).join('')
     + (oldAb ? `<div class="foot">Vanilla Platinum: ${oldAb.map(esc).join(' / ')}. Trainers always use slot 1.</div>` : '');
 
   const moveCells = d => `<td>${d.t ? `<span class="mtype" style="background:${TC[d.t] || '#777'}">${d.t}</span>` : ''}</td>
@@ -1475,6 +1498,7 @@ function renderDetail() {
       <h3 style="margin-top:16px">Damage taken</h3><div class="matchup">${matchup(v.types)}</div>
       <div class="foot">Gen 6+ type chart with Fairy. Abilities like Levitate are not applied.</div></section>
   </div>
+  ${megaHtml(m)}
   ${m.evo ? `<section class="card full"><h3>Evolution</h3>${evoTree(m.evo, m.num)}<div class="legend"><span><span class="mchg">Orange</span> = method changed in Renegade Platinum</span></div></section>` : ''}
   <section class="card full"><h3>Where to find</h3>${where}</section>
   <section class="card full"><h3>Level-up moves</h3>${m.luForm ? `<div class="foot" style="margin:-4px 0 8px">${esc(m.luForm)} shown.</div>` : ''}
@@ -1837,8 +1861,8 @@ const NKEY = 'rp-nuzlocke';
 const NORDER = ['Twinleaf Town', 'Route 201', 'Lake Verity', 'Sandgem Town', 'Route 202', 'Jubilife City', 'Route 204 South', 'Ravaged Path', 'Route 203', 'Oreburgh Gate', 'Oreburgh City', 'Oreburgh Mine', 'Route 204 North',
   'Floaroma Town', 'Floaroma Meadow', 'Valley Windworks', 'Route 205 South', 'Eterna Forest', 'Route 205 North', 'Old Chateau', 'Eterna City', 'Route 211', 'Route 206', 'Wayward Cave', 'Route 207', 'Mt. Coronet', 'Route 208',
   'Hearthome City', 'Route 209', 'Route 212 North', 'Trophy Garden', 'Lost Tower', 'Solaceon Town', 'Solaceon Ruins', 'Route 210 South', 'Route 215', 'Veilstone City', 'Route 214', 'Maniac Tunnel', 'Valor Lakefront', 'Route 213', 'Pastoria City',
-  'Great Marsh', 'Route 212 South', 'Route 210 North', 'Celestic Town', 'Fuego Ironworks', 'Route 218', 'Canalave City', 'Iron Island', 'Lake Valor', 'Lake Acuity', 'Route 216', 'Route 217', 'Acuity Lakefront',
-  'Snowpoint City', 'Snowpoint Temple', 'Galactic HQ', 'Spear Pillar', 'Distortion World', 'Route 222', 'Sunyshore City', 'Route 219', 'Route 220', 'Route 221', 'Route 223', 'Victory Road', 'Pokémon League',
+  'Great Marsh', 'Route 212 South', 'Route 210 North', 'Celestic Town', 'Fuego Ironworks', 'Route 218', 'Route 219', 'Route 220', 'Route 221', 'Canalave City', 'Iron Island', 'Lake Valor', 'Lake Acuity', 'Route 216', 'Route 217', 'Acuity Lakefront',
+  'Snowpoint City', 'Snowpoint Temple', 'Galactic HQ', 'Spear Pillar', 'Distortion World', 'Route 222', 'Sunyshore City', 'Route 223', 'Victory Road', 'Pokémon League',
   'Fight Area', 'Route 225', 'Survival Area', 'Route 226', 'Route 227', 'Stark Mountain', 'Route 228', 'Route 229', 'Route 230', 'Resort Area', 'Route 224', 'Seven Stars Restaurant', 'Sendoff Spring',
   'Turnback Cave', 'Fullmoon Island'];
 const NSPLIT = { 'Route 204': ['South', 'North'], 'Route 205': ['South', 'North'], 'Route 212': ['North', 'South'], 'Route 210': ['South', 'North'] };   // first part gets an old combined encounter
@@ -1923,6 +1947,7 @@ const NBOSS = [
 // evolution family root, for the dupes clause
 const famRoot = {};
 mons.forEach(m => { const walk = (e, root) => { if (!e || !e.num) return; if (!famRoot[e.num]) famRoot[e.num] = root; (e.k || []).forEach(c => walk(c, root)) }; if (m.evo) walk(m.evo, m.evo.num) });
+mons.forEach(m => { if (m.megaOf && !famRoot[m.num]) famRoot[m.num] = famRoot[m.megaOf] || m.megaOf });   // a Mega is its base form's family
 const fam = n => famRoot[n] || n;
 // a boss's team variants; rival teams depend on your starter's type
 const STYPE = { 387: 'Grass', 390: 'Fire', 393: 'Water' };
@@ -2050,11 +2075,14 @@ setInterval(() => { if (nsyncState === 'offline' && document.visibilityState ===
 
 
 const isCaught = e => e && e.n && (e.st === 'party' || e.st === 'box' || e.st === 'dead');
-const runRows = r => [...r.custom.map(c => ({ k: c.k, label: c.label, custom: true })), ...NAREAS.flatMap((L, i) => {
+const isNormal = r => !!r && r.mode === 'normal';   // run type: 'normal' = no Nuzlocke rules, Pokémon added by hand
+const runRows0 = r => [...r.custom.map(c => ({ k: c.k, label: c.label, custom: true })), ...NAREAS.flatMap((L, i) => {
   const post = NPOST >= 0 && i >= NPOST;
   const evRow = ({ ev }) => ({ k: ev.k, label: evLabel(ev), ev, area: ev.area, post }), here = NEVPOS[i] || [];
   return [...here.filter(x => x.pre).map(evRow), ...(L.subs.some(x => x.wild.length) ? [{ k: L.n, label: L.n, L, area: L.parent || L.n, post }] : []), ...here.filter(x => !x.pre).map(evRow)];
 })];
+// a normal run lists its own entries plus anything already caught on a route (kept if the run started as a Nuzlocke)
+const runRows = r => { const a = runRows0(r); return isNormal(r) ? a.filter(x => x.custom || (r.enc[x.k] && r.enc[x.k].n)) : a };
 const placed = r => runRows(r).map(row => ({ row, e: r.enc[row.k] })).filter(x => x.e && x.e.n);
 function partyOf(r) {
   const ord = r.porder || [], at = k => { const i = ord.indexOf(k); return i < 0 ? 1e9 : i };
@@ -2085,7 +2113,7 @@ function renderRunList() {
         <button class="btn" id="nball">${nSel.size === NZ.runs.length ? 'Clear selection' : 'Select all'}</button>` } }
   document.getElementById('nlist').innerHTML = NZ.runs.map(r => {
     const s = runStats(r), party = partyOf(r), on = nSel && nSel.has(r.id);
-    return `<button class="trow ${nSel ? 'selmode' : ''} ${on ? 'sel' : ''}" role="listitem" data-r="${r.id}" ${!nSel && r.id === NZ.cur ? 'aria-current="true"' : ''} ${nSel ? `aria-pressed="${!!on}"` : ''}><span class="nm">${nSel ? `<span class="nchk" aria-hidden="true">${on ? '☑' : '☐'}</span>` : ''}${esc(r.name)}${r.placeholder ? ' <small class="sp">placeholder</small>' : ''}</span><span class="meta">${r.beat}/${NBOSS.length} bosses · ${s.dead} dead</span>
+    return `<button class="trow ${nSel ? 'selmode' : ''} ${on ? 'sel' : ''}" role="listitem" data-r="${r.id}" ${!nSel && r.id === NZ.cur ? 'aria-current="true"' : ''} ${nSel ? `aria-pressed="${!!on}"` : ''}><span class="nm">${nSel ? `<span class="nchk" aria-hidden="true">${on ? '☑' : '☐'}</span>` : ''}${esc(r.name)}${r.placeholder ? ' <small class="sp">placeholder</small>' : ''}</span><span class="meta">${isNormal(r) ? `Normal run · ${s.party + s.box} Pokémon · ${r.beat}/${NBOSS.length} bosses` : `${r.beat}/${NBOSS.length} bosses · ${s.dead} dead`}</span>
       <span class="heads">${party.map(({ e }) => `<img src="${nimg(e.n)}" alt="${esc(monName(e.n))}" title="${esc(e.nick || monName(e.n))}">`).join('')}</span></button>`;
   }).join('');
   showNSync();
@@ -2287,7 +2315,7 @@ function monEditor(row, e, r, ctx) {
       <div><div class="sname">${esc(e.nick || m.name)}${gBtn(e)}${lv ? ` <span class="sp">Lv. ${lv}</span>` : ''}</div><div class="sp">${e.nick ? esc(m.name) + ' · ' : ''}${e.caught ? 'caught as ' + esc(monName(e.caught)) + ' · ' : ''}${esc(row.label)}</div>
       <div class="stypes">${v.types.map(typeBadge).join('')}</div></div>${ctx.headBtn || '<span class="grip" aria-hidden="true">⠿</span>'}</div>
     ${ctx.extra || ''}
-    <div class="pacts">${ctx.extra ? '' : `<button class="pfav${e.fav ? ' on' : ''}" data-fav aria-pressed="${!!e.fav}" title="${e.fav ? 'Remove from favorites' : 'Add to favorites: shown at the top of the box'}" aria-label="Favorite">${e.fav ? '★' : '☆'}</button>`}${acts}<button data-to="dead">Died</button>${nEvoSelect(e)}</div>
+    <div class="pacts">${ctx.extra ? '' : `<button class="pfav${e.fav ? ' on' : ''}" data-fav aria-pressed="${!!e.fav}" title="${e.fav ? 'Remove from favorites' : 'Add to favorites: shown at the top of the box'}" aria-label="Favorite">${e.fav ? '★' : '☆'}</button>`}${acts}${isNormal(r) ? '<button data-to="release" title="Remove it from this run">Release</button>' : '<button data-to="dead">Died</button>'}${nEvoSelect(e)}</div>
     ${e.st === 'box' ? `<details class="pmore" ${nOpen.has(row.k) ? 'open' : ''}><summary>${movesLine ? esc(movesLine) : 'Stats, ability & moves'}</summary>${body}</details>` : body}</div>`;
 }
 
@@ -2304,7 +2332,12 @@ const NPUNCH = new Set(['Fire Punch', 'Ice Punch', 'Thunder Punch', 'Mach Punch'
   'Hammer Arm', 'Meteor Mash', 'Shadow Punch', 'Sky Uppercut']);
 let nCalc = Object.assign({ dir: 'in', bi: 0, mk: '', mv: '', crit: false, wx: '', scr: false, brn: false, pinch: false, as: 0, ds: 0, biv: 31, pw: '' }, store.get('rp-ncalc', {}));
 
+const nMegaOf = (n, item, moves) => (MEGASTONE[item] || {})[n] || (((mons[n - 1] || {}).mega || []).find(x => x.move && (moves || []).includes(x.move)) || {}).to || 0;   // a held stone, or a move (Rayquaza: Dragon Ascent)
 function nMineMon(e) {
+  const mg = nMegaOf(e.n, e.item, e.moves);
+  if (mg && mons[mg - 1]) { const b = nMineMon(Object.assign({}, e, { item: '', moves: (e.moves || []).filter(x => !(mons[e.n - 1].mega || []).some(y => y.move === x)).concat(['']) })), mv = mons[mg - 1].v[ver], bv = mons[e.n - 1].v[ver], lv = +e.lv || 0;
+    const stats = {}; Object.keys(SL).forEach(k => stats[k] = k === 'hp' ? b.stats.hp : b.stats[k] + calcStat(k, mv.stats[k], lv, 15, e.nat) - calcStat(k, bv.stats[k], lv, 15, e.nat));
+    return Object.assign(b, { name: (e.nick || mons[mg - 1].name) + (e.nick ? ' (Mega)' : ''), types: mv.types, ab: mv.abilities[0], item: e.item, stats, mega: mg }) }
   const m = mons[e.n - 1], v = m.v[ver], lv = +e.lv || 0, stats = {}, est = [];
   const sol = nSolveIVs(e);
   Object.keys(SL).forEach(k => { const u = +(e.stats || {})[k]; if (u) { stats[k] = u; return }
@@ -2313,9 +2346,9 @@ function nMineMon(e) {
   return { n: e.n, name: e.nick || m.name, lv, types: v.types, ab: abName(nAb(e)), item: e.item || '', stats, est, hp: (e.moves || []).includes('Hidden Power') ? nHP(e) : null };
 }
 function nBossMon(p, iv) {
-  const m = mons[p.n - 1], v = m.v[ver], lv = parseInt(p.lv) || 1, nat = NATURES.includes(p.nat) ? p.nat : '', stats = {};
+  const mg = nMegaOf(p.n, p.item, p.mv), m = mons[(mg || p.n) - 1], v = m.v[ver], lv = parseInt(p.lv) || 1, nat = NATURES.includes(p.nat) ? p.nat : '', stats = {};
   Object.keys(SL).forEach(k => stats[k] = calcStat(k, v.stats[k], lv, iv, nat));
-  return { name: m.name, lv, types: v.types, ab: abName((p.ab || '').replace(/ \(.*\)$/, '')), item: p.item || '', nat, stats, est: [], n: p.n };
+  return { name: m.name, lv, types: v.types, ab: mg ? v.abilities[0] : abName((p.ab || '').replace(/ \(.*\)$/, '')), item: p.item || '', nat, stats, est: [], n: p.n, mega: mg || 0 };
 }
 // 16 damage rolls (85–100%) for attacker A using move mv on defender D
 function nDamage(A, D, mv, o) {
@@ -2368,7 +2401,7 @@ function nDamage(A, D, mv, o) {
   if (o.wx === 'sun' && (d.t === 'Fire' || d.t === 'Water')) { base = Math.floor(base * (d.t === 'Fire' ? 1.5 : .5)); why.push('Sun ×' + (d.t === 'Fire' ? '1.5' : '0.5')) }
   if (o.wx === 'rain' && (d.t === 'Fire' || d.t === 'Water')) { base = Math.floor(base * (d.t === 'Water' ? 1.5 : .5)); why.push('Rain ×' + (d.t === 'Water' ? '1.5' : '0.5')) }
   base += 2;
-  if (o.crit) { base *= aab === 'Sniper' ? 3 : 2; why.push('Critical hit ×' + (aab === 'Sniper' ? 3 : 2)) }
+  if (o.crit) { const cm = (GEN >= 6 ? 1.5 : 2) * (aab === 'Sniper' ? 1.5 : 1); base = Math.floor(base * cm); why.push('Critical hit ×' + cm) }
   if (A.item === 'Life Orb') { base = Math.floor(base * 1.3); why.push('Life Orb ×1.3') }
   const stab = A.types.includes(d.t) ? (aab === 'Adaptability' ? 2 : 1.5) : 1; if (stab > 1) why.push('STAB ×' + stab);
   const effs = D.types.map(t => (CH[d.t] || {})[t] ?? 1), se = mult > 1;
@@ -2495,7 +2528,7 @@ function nsSpeed(S, c) {
   if (c.item === 'Choice Scarf') s = Math.floor(s * 1.5);
   if ((c.ab === 'Swift Swim' && wx === 'rain') || (c.ab === 'Chlorophyll' && wx === 'sun') || (c.ab === 'Unburden' && c.usedItem && !c.item)) s *= 2;
   if (sd.tw > 0) s *= 2;
-  if (c.st === 'par' && c.ab !== 'Quick Feet') s = Math.floor(s / 4);
+  if (c.st === 'par' && c.ab !== 'Quick Feet') s = Math.floor(s / (GEN >= 7 ? 2 : 4));
   if (c.item === 'Iron Ball' || c.item === 'Macho Brace') s = Math.floor(s / 2);
   return s;
 }
@@ -2516,7 +2549,7 @@ function nsPower(S, A, D, mv, ctx) {
   if (mv === 'Return') return 102;
   if (mv === 'Frustration') return 102;
   if (mv === 'Wring Out' || mv === 'Crush Grip') return Math.max(1, Math.floor(120 * D.hp / D.max));
-  if (NSELFKO.has(mv)) return d.p * 2;   // Gen 4 Explosion halves the target's Defense
+  if (NSELFKO.has(mv) && GEN < 5) return d.p * 2;   // Gen 4 Explosion halves the target's Defense
   return 0;
 }
 const nsWBType = S => ({ sun: 'Fire', rain: 'Water', sand: 'Rock', hail: 'Ice' })[nsWx(S)];
@@ -3025,7 +3058,7 @@ function nsStatus(S, c, st, src) {
   if (st === 'slp' && (ab === 'Insomnia' || ab === 'Vital Spirit')) return false;
   if (st === 'frz' && (c.types.includes('Ice') || ab === 'Magma Armor' || wx === 'sun')) return false;
   if (ab === 'Leaf Guard' && wx === 'sun') return false;
-  c.st = st; c.toxN = 0; if (st === 'slp') c.slp = 2 + nsR(4);   // counts down before each move, so 1–4 turns asleep
+  c.st = st; c.toxN = 0; if (st === 'slp') c.slp = 2 + nsR(GEN >= 5 ? 3 : 4);   // counts down before each move, so 1–4 turns asleep (1–3 from Gen 5)
   if (ab === 'Synchronize' && src && ['psn', 'tox', 'brn', 'par'].includes(st)) nsStatus(S, src, st === 'tox' ? 'psn' : st);
   nsLum(c); return true;
 }
@@ -3076,7 +3109,7 @@ function nsAccuracy(S, A, D, mv, movedAfter) {
 }
 function nsCritStage(A, mv) {
   let s = (NHICRIT.has(mv) ? 1 : 0) + (A.ab === 'Super Luck' ? 1 : 0) + (A.item === 'Scope Lens' || A.item === 'Razor Claw' ? 1 : 0) + (A.ff ? 2 : 0);
-  return [1 / 16, 1 / 8, 1 / 4, 1 / 3, 1 / 2][Math.min(4, s)];
+  return (GEN >= 7 ? [1 / 24, 1 / 8, 1 / 2, 1, 1] : [1 / 16, 1 / 8, 1 / 4, 1 / 3, 1 / 2])[Math.min(4, s)];
 }
 // one move from A at D; ctx = { after, hit, foeMv }
 function nsUseMove(S, A, D, mv, ctx, R) {
@@ -3221,7 +3254,7 @@ function nsCanAct(S, c, R) {
   if (c.flinch) { c.flinch = false; return false }
   if (c.conf > 0) {
     if (--c.conf === 0) { /* snapped out */ }
-    else if (nsR(2) === 0) {
+    else if (GEN >= 7 ? nsR(3) === 0 : nsR(2) === 0) {
       nsDamage(S, c, nsConfDmg(c), R); return false;
     }
   }
@@ -3636,7 +3669,7 @@ function batStatsHtml(c, wx) {
   const fx = batStatFx(c, wx), sg = c.stg || {};
   Object.keys(SL).forEach(k => { const v = +sg[k] || 0; if (!v || !fx[k]) return; const x = batStgX(v);
     fx[k] = { v: Math.max(1, Math.floor(fx[k].v * x)), v0: fx[k].v0, fx: [...fx[k].fx, { x, name: SL[k] + ' ' + (v > 0 ? '+' : '') + v, kind: 'stat stage', who: c.name, stage: v }] } });
-  if (fx.spe && c.st === 'par' && c.ab !== 'Quick Feet') fx.spe = { v: Math.max(1, Math.floor(fx.spe.v / 4)), v0: fx.spe.v0, fx: [...fx.spe.fx, { x: .25, name: 'Paralysis', kind: 'status', who: c.name }] };
+  if (fx.spe && c.st === 'par' && c.ab !== 'Quick Feet') fx.spe = { v: Math.max(1, Math.floor(fx.spe.v / (GEN >= 7 ? 2 : 4))), v0: fx.spe.v0, fx: [...fx.spe.fx, { x: GEN >= 7 ? .5 : .25, name: 'Paralysis', kind: 'status', who: c.name }] };
   else if (fx.spe && c.st && c.ab === 'Quick Feet') fx.spe = { v: Math.floor(fx.spe.v * 1.5), v0: fx.spe.v0, fx: [...fx.spe.fx, { x: 1.5, name: 'Quick Feet', kind: 'ability', who: c.name }] };
   const src = [...new Map(Object.values(fx).flatMap(x => x.fx).map(z => [z.name, z])).values()];
   return `<div class="bstl">${Object.entries(SL).map(([k, lab]) => `<span class="${fx[k].fx.length ? 'on' : ''}">${lab} ${fxNum(fx[k].v, fx[k].v0, fx[k].fx)}</span>`).join('')}${src.length ? `<span class="bstlfx">${src.map(fxMark).join(' ')}</span>` : ''}</div>`;
@@ -5857,7 +5890,7 @@ const GUIDE = [
   { b: [9], title: 'Route 210 North and Celestic', areas: ['Route 210|North', 'Celestic Town'],
     picks: [],
     tips: ['An NPC in Celestic Town gives a Choice Specs in the morning.'] },
-  { b: [10, 11], title: 'Fuego, Canalave and Iron Island', areas: ['Fuego Ironworks', 'Route 218', 'Canalave City', 'Iron Island'],
+  { b: [10, 11], title: 'Fuego, Canalave and Iron Island', areas: ['Fuego Ironworks', 'Route 218', 'Route 219', 'Route 220', 'Route 221', 'Pal Park', 'Canalave City', 'Iron Island'],
     picks: [[126, 'Magmar in the Fuego Ironworks. Magmortar (Magmarizer) is the best Fire type for Byron.'], [125, 'Electabuzz on Route 218.'], [305, 'Lairon on Iron Island.'], [112, 'Rhydon on Iron Island. Rhyperior (Protector) is huge for Volkner.']],
     tips: ['Byron\'s Steel types hate Fire, Fighting and Ground. His Magnezone has Magnet Pull and traps your Steel types.'] },
   { b: [12, 13], title: 'The lakes', areas: ['Lake Valor'], picks: [], tips: [] },
@@ -5866,7 +5899,7 @@ const GUIDE = [
     tips: ['Snowpoint sells evolution items: Razor Claw, Razor Fang, Electirizer, Magmarizer, Protector, Reaper Cloth, Dubious Disc and Up-Grade.'] },
   { b: [17, 18], title: 'Spear Pillar and Distortion World', areas: ['Lake Acuity', 'Spear Pillar', 'Distortion World'], picks: [], tips: [] },
   { b: [19], title: 'Sunyshore', areas: ['Route 222', 'Sunyshore City'], picks: [[404, 'Luxio on Route 222.'], [143, 'Snorlax from the Route 222 honey tree.']], tips: [] },
-  { b: [20, 21, 22, 23, 24, 25], title: 'Victory Road and the League', areas: ['Route 219', 'Route 220', 'Route 221', 'Route 223', 'Victory Road', 'Pokémon League'],
+  { b: [20, 21, 22, 23, 24, 25], title: 'Victory Road and the League', areas: ['Route 223', 'Victory Road', 'Pokémon League'],
     picks: [[297, 'Hariyama in Victory Road.'], [444, 'Gabite in Victory Road (10%).']],
     tips: ['Each Elite Four member and Cynthia picks one of four teams at random. Plan for all four.', 'There\'s a Focus Sash on Route 221.'] },
 ];
@@ -6056,7 +6089,7 @@ const gUsed = e => !!(e && (e.n || NLOST.has(e.st)));
 function gAreaChip(a, r) {
   const { g, full, wild, evs } = gAreaEnc(a), keys = wild.length ? wild.map(L => L.n) : evs.map(ev => ev.k);
   const done = keys.length && (wild.length ? keys.every(k => gUsed(r.enc[k])) : keys.some(k => gUsed(r.enc[k])));
-  const mark = !keys.length ? '' : done ? '✓' : '○';
+  const mark = !keys.length || isNormal(r) ? '' : done ? '✓' : '○';
   return `<button class="an garea${done ? ' used' : ''}" data-garea="${esc(g.n)}" data-gpop="${esc(a)}">${mark ? `<span class="gmark">${mark}</span> ` : ''}${esc(full)}</button>`;
 }
 // the hover card for a chip
@@ -6123,7 +6156,9 @@ const GWALK = {
     ['Go up Route 210 North (no fog in Renegade Platinum) to Celestic Town.', 'Celestic Town'],
     ['A Galactic grunt is threatening the Celestic ruins. Beat it, then Cyrus. Afterwards Cynthia\'s grandmother gives you HM03 Surf.', 'Celestic Town']],
   10: [['Teach Surf to someone. Optional: surf from Route 205 to the Fuego Ironworks (Magmar).', 'Fuego Ironworks'],
-    ['Surf west from Jubilife City along Route 218.', 'Route 218'],
+    ['Surf west from Jubilife City along Route 218. A policeman blocks the way into Canalave City until you bring him Tea from Pal Park.', 'Route 218'],
+    ['Not optional: surf south from Sandgem Town down Routes 219, 220 and 221 to Pal Park (Focus Sash on Route 221).', 'Route 221'],
+    ['At Pal Park, talk to every NPC. Darach gives you the Tea. Take it back to the policeman on Route 218.', 'Pal Park'],
     ['Reach Canalave City. Barry stops you on the bridge to the Gym.', 'Canalave City']],
   11: [['Optional: take the boat from Canalave to Iron Island (Lairon, Rhydon, Riley). His HM04 Strength isn\'t needed.', 'Iron Island'],
     ['Challenge the Canalave Gym (Steel).', 'Canalave City']],
@@ -6144,8 +6179,7 @@ const GWALK = {
     ['After Cyrus, you can catch Giratina. Check your rules on whether it counts as an encounter.', 'Distortion World']],
   19: [['Route 222 from Valor Lakefront is open now. Head east (Luxio, Snorlax in the honey tree).', 'Route 222'],
     ['Reach Sunyshore City and challenge the Sunyshore Gym (Electric). Rotate the gears to cross.', 'Sunyshore City']],
-  20: [['Optional: Routes 219 to 221 south of Sandgem by Surf (Focus Sash on Route 221).', 'Route 221'],
-    ['Surf north from Sunyshore along Route 223. It needs Waterfall.', 'Route 223'],
+  20: [['Surf north from Sunyshore along Route 223. It needs Waterfall.', 'Route 223'],
     ['Go through Victory Road with Surf, Waterfall and Rock Climb.', 'Victory Road'],
     ['Barry is waiting at the Pokémon League. Stock up at its Poké Mart first.', 'Pokémon League']],
   21: [['Heal, save and enter. Once you go in you can\'t leave between the Elite Four and Cynthia, so bring healing items. Aaron is first.', 'Pokémon League']],
@@ -6803,15 +6837,16 @@ function renderRunTop() {
       ${overs.length ? `<p class="rnote" style="margin:10px 0 0">Over the cap: ${overs.map(x => esc(x.e.nick || monName(x.e.n))).join(', ')}</p>` : ''}</section>`
     : `<section class="card full" data-sec="cap"><h3>Level caps</h3><p class="empty">Every boss is beaten. Congratulations!</p></section>`;
   document.getElementById('ntop').innerHTML = `<div class="rhero"><input class="tname" id="nname" value="${esc(r.name)}" aria-label="Run name" maxlength="40">
-      <div class="nsum"><span><b>${s.used}</b>/${runRows(r).length} encounters</span><span class="${s.party > 6 ? 'bad' : ''}"><b>${s.party}</b>/6 party</span><span><b>${s.box}</b> boxed</span><span><b>${s.dead}</b> dead</span><span><b>${s.lost}</b> missed</span><span><b>${r.beat}</b>/${NBOSS.length} bosses</span></div>
+      <div class="nmode" role="group" aria-label="Run type"><span class="sp">Run type</span><button data-mode="nuzlocke" aria-pressed="${!isNormal(r)}">Nuzlocke</button><button data-mode="normal" aria-pressed="${isNormal(r)}">Normal run</button></div>
+      <div class="nsum">${isNormal(r) ? `<span><b>${all.length}</b> Pokémon</span>` : `<span><b>${s.used}</b>/${runRows(r).length} encounters</span>`}<span class="${s.party > 6 ? 'bad' : ''}"><b>${s.party}</b>/6 party</span><span><b>${s.box}</b> boxed</span>${isNormal(r) ? '' : `<span><b>${s.dead}</b> dead</span><span><b>${s.lost}</b> missed</span>`}<span><b>${r.beat}</b>/${NBOSS.length} bosses</span></div>
       <div class="nplayer" role="group" aria-label="Player"><span class="sp">Player</span><button data-hero="Lucas" aria-pressed="${r.hero === 'Lucas'}">♂ Boy</button><button data-hero="Dawn" aria-pressed="${r.hero === 'Dawn'}">♀ Girl</button>
         <span class="sp">${r.hero ? `You battle Pokémon Trainer ${r.hero === 'Lucas' ? 'Dawn' : 'Lucas'}.` : 'Pick one to see only the assistant you battle (a boy faces Dawn, a girl faces Lucas).'}</span></div>
       <div class="tbtns" style="margin-top:10px"><button class="btn primary" id="nteam" ${s.party ? '' : 'disabled'}>Check party in Team builder</button><button class="btn" id="ndup">Duplicate</button><button class="btn danger" id="ndel" ${NZ.runs.length < 2 ? 'disabled' : ''}>Delete</button></div></div>
     ${cap}
     ${nTrainersHtml(r)}
-    <section class="card full nzone" data-zone="party" data-sec="party"><h3>Party · ${party.length}/6</h3>${verdicts}${party.length ? `<div class="pslots">${party.map(x => monEditor(x.row, x.e, r, ctx)).join('')}</div>` : '<p class="empty">Pick a Pokémon on an encounter below and it joins your party.</p>'}
+    <section class="card full nzone" data-zone="party" data-sec="party"><h3>Party · ${party.length}/6</h3>${verdicts}${party.length ? `<div class="pslots">${party.map(x => monEditor(x.row, x.e, r, ctx)).join('')}</div>` : `<p class="empty">${isNormal(r) ? 'Add a Pokémon below and it joins your party.' : 'Pick a Pokémon on an encounter below and it joins your party.'}</p>`}
       ${s.party > 6 ? '<p class="rnote" style="margin:10px 0 0">That\'s more than 6. Box one.</p>' : ''}</section>
-    ${box.length || party.length ? `<section class="card full nzone" data-zone="box" data-sec="box"><h3>Box · ${box.length}</h3>${box.length ? (() => { const fv = box.filter(x => x.e.fav), rest = box.filter(x => !x.e.fav), g = xs => `<div class="pslots">${xs.map(x => monEditor(x.row, x.e, r, ctx)).join('')}</div>`;
+    ${box.length || party.length || isNormal(r) ? `<section class="card full nzone" data-zone="box" data-sec="box"><h3>Box · ${box.length}</h3>${box.length ? (() => { const fv = box.filter(x => x.e.fav), rest = box.filter(x => !x.e.fav), g = xs => `<div class="pslots">${xs.map(x => monEditor(x.row, x.e, r, ctx)).join('')}</div>`;
       return fv.length ? `<div class="ndiv bfav">★ Favorites · ${fv.length}</div>${g(fv)}${rest.length ? `<div class="ndiv">Everything else · ${rest.length}</div>${g(rest)}` : ''}` : `<p class="sp bfavhint">Tap ☆ on a Pokémon to pin it to a Favorites group up here.</p>${g(rest)}` })() : '<p class="empty">Drag a party Pokémon here, or use “To box”.</p>'}</section>` : ''}
     ${dead.length ? `<section class="card full" data-sec="grave"><h3>Graveyard · ${dead.length}</h3><div class="nparty">${dead.map(card).join('')}</div></section>` : ''}`;
   nTrAreaState();
@@ -6822,12 +6857,37 @@ function renderRunTop() {
   });
 }
 
+// a normal run: add Pokémon by hand (name or number, level, nickname, where from), into the party if there's room
+let nAddMsg = '';
+function nAddHtml(r) {
+  const party = partyOf(r).length;
+  return `<section class="card full" data-sec="add"><h3>Add a Pokémon</h3>
+    <div class="naddmon"><label>Pokémon<input id="nadd-n" list="monlist" placeholder="Name or #" autocomplete="off"></label>
+      <label>Level<input id="nadd-lv" type="number" min="1" max="100" inputmode="numeric"></label>
+      <label>Nickname<input id="nadd-nick" maxlength="12"></label>
+      <label>Where from<input id="nadd-from" maxlength="30" placeholder="Route 29, gift, trade…"></label>
+      <label>Goes to<select id="nadd-to"><option value="auto">${party < 6 ? 'Party (' + party + '/6)' : 'Box (party is full)'}</option><option value="box">Box</option></select></label>
+      <button class="btn primary" id="nadd">Add</button></div>
+    ${nAddMsg ? `<p class="sp" role="status">${nAddMsg}</p>` : '<p class="sp">Its stats, moves, IVs and EVs are filled in on its card, the same as in a Nuzlocke.</p>'}</section>`;
+}
+function nAddMon(r) {
+  const v = (document.getElementById('nadd-n').value || '').trim(), q = v.replace(/^#/, '');
+  const m = /^\d+$/.test(q) ? mons[+q - 1] : (findMon(v) || mons.find(x => x.name.toLowerCase() === v.toLowerCase()));
+  if (!m) { nAddMsg = v ? `No Pokémon called “${esc(v)}”. Pick one from the list.` : 'Type a Pokémon\'s name or number first.'; return renderRun() }
+  const lv = Math.round(+document.getElementById('nadd-lv').value) || '', nick = document.getElementById('nadd-nick').value.trim(), from = document.getElementById('nadd-from').value.trim();
+  const to = document.getElementById('nadd-to').value === 'box' || partyOf(r).length >= 6 ? 'box' : 'party';
+  let k = 'c' + Date.now(); while (r.custom.some(c => c.k === k) || r.enc[k]) k += 'x';
+  r.custom.push({ k, label: from || 'Added' }); r.enc[k] = Object.assign({ n: m.num, st: to }, lv ? { lv: String(lv) } : {}, nick ? { nick } : {});
+  nAddMsg = `Added ${esc(nick || m.name)} to your ${to}.`; ncommit(true);
+  setTimeout(() => { const i = document.getElementById('nadd-n'); if (i) i.focus() }, 0);
+}
 function renderRun(full = true) {
   const r = curRun(); NZ.cur = r.id;
   const nd = document.getElementById('ndetail');
   if (!full && document.getElementById('ntop')) return renderRunTop();
   nd.innerHTML = '<button class="back" id="nback">← All runs</button><button class="btn nrshow" id="nrshow" title="Show the runs list">☰ Runs</button><div id="ntop"></div><div id="nenc"></div><div id="nbot"></div>';
   renderRunTop();
+  if (isNormal(r)) { document.getElementById('nenc').innerHTML = nAddHtml(r) } else {
   const caught = new Map(); Object.entries(r.enc).forEach(([k, e]) => { if (isCaught(e)) caught.set(k, fam(e.n)) });
   const takenFor = k => new Set([...caught].filter(([kk]) => kk !== k).map(([, f]) => f));
   let html = '', section = '';
@@ -6841,11 +6901,11 @@ function renderRun(full = true) {
   document.getElementById('nenc').innerHTML = `<section class="card full" data-sec="enc"><div class="nhead"><h3>Encounters</h3>
       <select id="nfilter" aria-label="Show"><option value="all" ${nfilter === 'all' ? 'selected' : ''}>All areas</option><option value="open" ${nfilter === 'open' ? 'selected' : ''}>Still open</option><option value="used" ${nfilter === 'used' ? 'selected' : ''}>Used</option></select>
       <button class="btn" id="naddc">+ Gift / static</button></div>
-    <div class="enclist">${html || '<p class="empty">Nothing here.</p>'}</div></section>`;
+    <div class="enclist">${html || '<p class="empty">Nothing here.</p>'}</div></section>`; }
   document.getElementById('nbot').innerHTML = `<section class="card full" data-sec="bosses"><h3>Bosses · ${r.beat}/${NBOSS.length}</h3><ol class="nbosses">${NBOSS.map((b, i) =>
       `<li class="${i < r.beat ? 'done' : i === r.beat ? 'next' : ''}"><label><input type="checkbox" data-b="${i}" ${i < r.beat ? 'checked' : ''}><span>${esc(b.label)} <small>${esc(b.area)}</small></span><span class="cap">${b.cap}</span></label></li>`).join('')}</ol></section>
     <section class="card full nrules" data-sec="rules"><h3>Rules &amp; notes</h3>
-      <label class="chk"><input type="checkbox" data-rule="dupes" ${r.rules.dupes ? 'checked' : ''}> Dupes clause: flag species whose evolution line you already caught</label>
+      ${isNormal(r) ? '' : `<label class="chk"><input type="checkbox" data-rule="dupes" ${r.rules.dupes ? 'checked' : ''}> Dupes clause: flag species whose evolution line you already caught</label>`}
       <label class="chk"><input type="checkbox" data-rule="caps" ${r.rules.caps ? 'checked' : ''}> Level caps: warn when a party member is above the next boss's highest level</label>
       <label class="nhero">Player <select id="nhero"><option value="" ${!r.hero ? 'selected' : ''}>Not set (show both Lucas and Dawn)</option><option value="Lucas" ${r.hero === 'Lucas' ? 'selected' : ''}>Boy (you battle Dawn)</option><option value="Dawn" ${r.hero === 'Dawn' ? 'selected' : ''}>Girl (you battle Lucas)</option></select></label>
       <textarea id="nnotes" rows="3" placeholder="Run notes, house rules…">${esc(r.notes || '')}</textarea></section>`;
@@ -6918,6 +6978,8 @@ function pmonClick(t, r, refresh, commit, root) {
   if (!e || !(t.dataset.to || t.classList.contains('goto'))) return false;
   if (t.dataset.to) {
     if (t.dataset.to === 'dead') { const c = prompt(`What happened to ${e.nick || monName(e.n)}? (optional)`, ''); if (c === null) return true; e.cause = c.trim() }
+    if (t.dataset.to === 'release') { if (!confirm(`Release ${e.nick || monName(e.n)}? It's removed from this run.`)) return true;
+      const k = pm.dataset.k; if (k === 'starter') delete r.enc[k]; else { r.custom = r.custom.filter(c => c.k !== k); delete r.enc[k] } r.porder = (r.porder || []).filter(x => x !== k); commit(); return true }
     e.st = t.dataset.to; commit(); return true;
   }
   setView('dex'); select(e.n); return true;
@@ -6957,6 +7019,7 @@ ND.addEventListener('drop', ev => {
   if (to === 'party' && partyCount(r) >= 6) return alert('Your party is full. Drop onto a party member to swap them.');
   e.st = to; ncommit(true);
 });
+ND.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.closest && ev.target.closest('.naddmon') && ev.target.tagName === 'INPUT') { ev.preventDefault(); nAddMon(curRun()) } });
 ND.addEventListener('change', ev => {
   const t = ev.target, r = curRun();
   if (t.id === 'ntrch') { nTrCh = +t.value; return renderRunTop() }
@@ -7005,6 +7068,8 @@ ND.addEventListener('click', ev => {
   if (t.id === 'nboss') { nShowBoss = !nShowBoss; return renderRunTop() }
   const pk = t.closest('.pk'); if (pk) { setView('dex'); return select(+pk.dataset.n) }
   if (t.id === 'nteam') return toTeam(r);
+  if (t.id === 'nadd') return nAddMon(r);
+  const md = t.closest('button[data-mode]'); if (md) { if ((r.mode || 'nuzlocke') !== md.dataset.mode) { r.mode = md.dataset.mode === 'normal' ? 'normal' : undefined; if (!r.mode) delete r.mode; nAddMsg = ''; ncommit(true) } return }
   if (t.id === 'naddc') { const k = 'c' + Date.now(); r.custom.push({ k, label: 'Gift' }); ncommit(true); const el = ND.querySelector(`.enc[data-k="${k}"] .clabel`); if (el) { el.focus(); el.select() } return }
   if (t.id === 'ndup') { const c = JSON.parse(JSON.stringify(r)); c.id = 'n' + Date.now(); c.name = (r.name + ' (copy)').slice(0, 40); delete c.teamId; NZ.runs.push(c); NZ.cur = c.id; return ncommit(true) }
   if (t.id === 'ndel') { if (NZ.runs.length < 2 || !confirm(`Delete “${r.name}”? This can't be undone.`)) return; NZ.runs = NZ.runs.filter(x => x !== r); NZ.deleted = [...(NZ.deleted || []), r.id]; NZ.cur = NZ.runs[0].id; return ncommit(true) }

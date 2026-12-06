@@ -1,4 +1,4 @@
-const CACHE = 'forge-v229';
+const CACHE = 'forge-v242';
 const SHELL = [
   '/',
   '/calories.html',
