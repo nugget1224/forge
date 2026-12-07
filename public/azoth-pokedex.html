@@ -436,6 +436,7 @@ div.an { display: flex; gap: 2px; cursor: default }
 .pmon .shead { cursor: grab; grid-template-columns: 56px minmax(0, 1fr) auto }
 .pmon .shead > div { min-width: 0 }
 .pmon .sname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pmon .pnick { width: 100%; box-sizing: border-box; margin-bottom: 6px }
 .pmon .shead:active { cursor: grabbing }
 .pmon .grip { color: var(--muted); font-size: 1.1rem; align-self: start }
 .pmon .sp { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block }
@@ -1190,8 +1191,7 @@ section.ncoll h3 { margin-bottom: 0 !important }
       <button id="view-moves" aria-pressed="false">Moves</button>
       <button id="view-items" aria-pressed="false">Items</button>
       <button id="view-types" aria-pressed="false">Types</button>
-      <button id="view-team" aria-pressed="false">Team</button>
-      <button id="view-nuz" aria-pressed="false">Nuzlocke</button>
+      <button id="view-nuz" aria-pressed="false">Roster</button>
       <button id="view-iv" aria-pressed="false">IVs</button>
       <button id="view-plan" aria-pressed="false">Planner</button>
       <button id="view-bat" aria-pressed="false">Tracker</button>
@@ -1321,6 +1321,7 @@ let ver = store.get('rp-ver', 'complete');
 // which game this page is: the Azoth page is built from this file by tools/azoth/build.js and sets these differently
 // GEN: battle rules by generation (crit damage and odds, paralysis, confusion, sleep, Explosion). MEGASTONE: item -> { species #: Mega form # }
 const GAME = 'azoth', GEN = 7, MEGASTONE = {"Mega Stone":{"3":1166,"6":1167,"9":1169,"15":1170,"18":1171,"26":1038,"36":1039,"65":1172,"71":1034,"80":1173,"94":1174,"115":1175,"121":1044,"127":1176,"130":1177,"142":1178,"149":1409,"154":1031,"157":1032,"160":1033,"181":1181,"189":1411,"208":1182,"212":1183,"214":1184,"225":1413,"227":1040,"229":1185,"248":1186,"254":1187,"257":1188,"260":1189,"282":1190,"302":1191,"303":1192,"306":1193,"308":1194,"310":1195,"319":1196,"323":1197,"334":1198,"354":1199,"358":1408,"359":1200,"362":1201,"373":1202,"376":1203,"380":1204,"381":1205,"398":1041,"428":1209,"445":1210,"448":1211,"460":1212,"475":1213,"478":1422,"530":1036,"531":1214,"560":1035,"604":1037,"609":1030,"719":1215,"870":1407,"998":1042},"Charizardite Y":{"6":1168},"Mewtwonite X":{"150":1179},"Mewtwonite Y":{"150":1180},"Blue Orb":{"382":1207},"Red Orb":{"383":1206},"Ultranecrozium Z":{"1290":1292,"1291":1292}};
+const HASCHAR = GAME !== 'azoth';   // Azoth's summary screen has no Characteristic (so no "highest IV" hint)
 (() => { const g = document.getElementById('gamesel'); if (!g) return; g.value = GAME;
   g.onchange = () => { try { localStorage.setItem('forge-dex-game', g.value) } catch (e) {} location.href = g.value === 'azoth' ? '/azoth-pokedex.html' : '/renegade-platinum-pokedex.html' } })();
 let cur = store.get('rp-cur', 392);
@@ -1489,7 +1490,6 @@ function renderDetail() {
         <div><dt>Height</dt><dd>${m.h} m</dd></div><div><dt>Weight</dt><dd>${m.w} kg</dd></div>
         <div><dt>Egg groups</dt><dd>${m.egg.join(', ')}</dd></div>
       </dl>
-      <button class="btn addteam" id="addteam">+ Add to team</button>
     </div>
   </div>
   <div class="grid2">
@@ -1511,7 +1511,7 @@ function renderDetail() {
     <div class="legend"><span><span class="tag new">New</span> TM it couldn't use in vanilla Platinum</span><span><span class="was">was …</span> = TM replaced in RP</span><span><span class="mchg">Orange numbers</span> = move changed in RP</span></div>` : '<p class="empty">Can&rsquo;t learn any TMs or HMs.</p>'}</section>
   ${notes.length ? `<section class="card full notes"><h3>Other changes</h3><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></section>` : ''}`;
   document.getElementById('shiny').onclick = () => { shiny = !shiny; renderDetail() };
-  document.getElementById('addteam').onclick = e => { e.currentTarget.textContent = teamAdd(m.num) };
+
   document.getElementById('back').onclick = () => document.getElementById('app').classList.remove('showing');
   document.querySelectorAll('#detail section.card').forEach(sec => { const h = sec.querySelector('h3'), t = sec.querySelector('table');
     if (h && t && /^Level-up moves/.test(h.textContent)) enhanceMoveTable(t, 'lu'); else if (h && t && /^TMs/.test(h.textContent)) enhanceMoveTable(t, 'tm') });
@@ -1534,13 +1534,13 @@ ROUTES.forEach(L => {
     re: L.subs.reduce((a, x) => a + x.tr.filter(t => t.sec === 'Rematches').length, 0), i: L.items.length };
 });
 let rcur = store.get('rp-route', 'Route 201');
-let view = store.get('rp-view', 'dex');
+let view = store.get('rp-view', 'dex'); if (view === 'team') view = 'dex';   // the Team tab was removed
 
 function setView(v) {
   view = v; store.set('rp-view', v);
   document.getElementById('view-dex').setAttribute('aria-pressed', v === 'dex');
   document.getElementById('view-routes').setAttribute('aria-pressed', v === 'routes');
-  document.getElementById('view-team').setAttribute('aria-pressed', v === 'team');
+
   document.getElementById('view-moves').setAttribute('aria-pressed', v === 'moves');
   document.getElementById('movesMain').hidden = v !== 'moves';
   document.getElementById('view-items').setAttribute('aria-pressed', v === 'items');
@@ -1574,7 +1574,7 @@ function setView(v) {
 }
 document.getElementById('view-dex').onclick = () => setView('dex');
 document.getElementById('view-routes').onclick = () => setView('routes');
-document.getElementById('view-team').onclick = () => setView('team');
+
 document.getElementById('view-nuz').onclick = () => setView('nuzlocke');
 document.getElementById('view-iv').onclick = () => setView('ivs');
 document.getElementById('view-plan').onclick = () => setView('plan');
@@ -2288,7 +2288,8 @@ function monEditor(row, e, r, ctx) {
   const acts = e.st === 'party' ? `<button class="pord" data-mv="-1" title="Move earlier in the party" aria-label="Move earlier" ${pi === 0 ? 'disabled' : ''}>←</button><button class="pord" data-mv="1" title="Move later in the party" aria-label="Move later" ${pi === ctx.party.length - 1 ? 'disabled' : ''}>→</button><button data-to="box">To box</button>`
     : full ? `<select data-f="swap" aria-label="Swap into party"><option value="">Swap with…</option>${ctx.party.map(x => `<option value="${esc(x.row.k)}">${esc(x.e.nick || monName(x.e.n))}</option>`).join('')}</select>`
     : '<button data-to="party">To party</button>';
-  const body = `<div class="pgrid nl"><div><label>Ability</label><select data-f="ab">${v.abilities.map(a => `<option value="${esc(a)}" ${a === ab ? 'selected' : ''}>${esc(abName(a))}</option>`).join('')}</select></div>
+  const body = `<label>Nickname</label><input class="pnick" data-f="nick" value="${esc(e.nick || "")}" maxlength="12" placeholder="${esc(m.name)}" aria-label="Nickname">
+    <div class="pgrid nl"><div><label>Ability</label><select data-f="ab">${v.abilities.map(a => `<option value="${esc(a)}" ${a === ab ? 'selected' : ''}>${esc(abName(a))}</option>`).join('')}</select></div>
       <div><label>Level</label><input type="number" min="1" max="100" data-f="lv" value="${esc(e.lv || '')}" class="${ctx.over(e) ? 'bad' : ''}"></div></div>
     <div class="abd pab" title="${esc(ABD[ab] || '')}">${esc(ABD[ab] || '')}</div>
     <label>Damage taken</label>${matchup}
@@ -6278,7 +6279,7 @@ function ivTier(e, k, t) {
 // the characteristic and Hidden Power type applied to one pick of per-stat answers (copied, so picks can be reused)
 function ivJoin(e, pick, useCh) {
   const s = {}; IVSTATS.forEach(k => s[k] = pick[k] ? Object.assign({}, pick[k], { c: pick[k].c.slice(), low: pick[k].low.slice(), bad: pick[k].bad.slice() }) : null);
-  if (useCh && e.ch) {   // the characteristic's stat holds the highest IV, and that IV mod 5 is known
+  if (useCh && HASCHAR && e.ch) {   // the characteristic's stat holds the highest IV, and that IV mod 5 is known
     const [ck, mod] = e.ch.split(':'), others = IVSTATS.filter(k => k !== ck && s[k]);
     if (s[ck]) {
       s[ck].c = s[ck].c.filter(iv => iv % 5 === +mod);
@@ -6336,17 +6337,18 @@ function nSolveIVs(e) {
 }
 // what gave way, in words, for the card and the IVs tab
 function ivGaveWay(o, e) {
-  const L = [], what = [e.hpt ? 'Hidden Power ' + e.hpt : '', e.ch && !o.chOff ? 'the characteristic' : ''].filter(Boolean).join(' and ');
+  const L = [], what = [e.hpt ? 'Hidden Power ' + e.hpt : '', HASCHAR && e.ch && !o.chOff ? 'the characteristic' : ''].filter(Boolean).join(' and ');
   if (o.relaxed && o.relaxed.length) { const free = o.relaxed.filter(k => o.s[k] && o.s[k].slop >= EVFREE), off = o.relaxed.filter(k => !free.includes(k));
     if (free.length) L.push(`To fit ${what}, the logged EVs for ${free.map(k => SL[k]).join(', ')} are ignored (EVs are the least trusted). Only that they never go down between levels is used.`);
     if (off.length) L.push(`To fit ${what}, the logged EVs for ${off.map(k => SL[k]).join(', ')} are allowed to be off by up to ${Math.max(...off.map(k => o.s[k].slop))}.`) }
-  if (o.dropped) L.push(`Lv. ${o.dropped.lv}${o.dropped.n && o.dropped.n !== e.n ? ' (as ' + monName(o.dropped.n) + ')' : ''} doesn't fit the nature${e.hpt ? ', Hidden Power ' + e.hpt : ''}${e.ch && !o.chOff ? ' and characteristic' : ''} even ignoring EVs, so that level is left out. Check its stats for a typo.`);
+  if (o.dropped) L.push(`Lv. ${o.dropped.lv}${o.dropped.n && o.dropped.n !== e.n ? ' (as ' + monName(o.dropped.n) + ')' : ''} doesn't fit the nature${e.hpt ? ', Hidden Power ' + e.hpt : ''}${HASCHAR && e.ch && !o.chOff ? ' and characteristic' : ''} even ignoring EVs, so that level is left out. Check its stats for a typo.`);
   return L;
 }
 const nOpenLog = new Set();
 // Highest IV, from the Characteristic on its summary screen; shown as a one-line summary once picked
 const nChEdit = new Set();
 function nCharField(row, e) {
+  if (!HASCHAR) return '';
   if (e.ch && !nChEdit.has(row.k)) { const [k, i] = e.ch.split(':');
     return `<div class="pchar"><span class="sp">Highest IV</span><b>${SL[k]}</b><span class="sp pchtext" title="Characteristic: ${esc(IVCHAR[k][+i])}">“${esc(IVCHAR[k][+i])}”</span><button class="pchedit" data-chedit title="Change the highest IV">Change</button></div>` }
   const opts = IVSTATS.map(k => `<optgroup label="Highest IV: ${SL[k]}">${IVCHAR[k].map((t, i) => `<option value="${k}:${i}" ${e.ch === k + ':' + i ? 'selected' : ''}>${t}</option>`).join('')}</optgroup>`).join('');
@@ -6477,7 +6479,7 @@ function nMoveOptions(m, e, sel, any) {
   return `<option value="">— move —</option><optgroup label="Level-up">${own.lu.map(opt).join('')}</optgroup>${own.tm.length ? `<optgroup label="TM / HM">${own.tm.map(opt).join('')}</optgroup>` : ''}`
     + (pre.length ? `<optgroup label="Learned before evolving">${pre.map(opt).join('')}</optgroup>` : '')
     + (any ? `<optgroup label="Any other move (tutor, egg, event)">${Object.keys(MV).filter(mv => !have.has(mv)).sort().map(mv => opt([mv, 'other'])).join('')}</optgroup>`
-      : sel && !have.has(sel) ? `<optgroup label="Other">${opt([sel, 'not in its list'])}</optgroup>` : '');
+      : (sel && !have.has(sel) ? `<optgroup label="Other">${opt([sel, 'not in its list'])}</optgroup>` : '') + '<option value="__other">Other move (gift, event, egg, tutor)…</option>');
 }
 function nEvolve(e, to) {
   if (!mons[to - 1] || to === e.n) return;
@@ -6630,7 +6632,7 @@ function renderRunTop() {
       <div class="nsum">${isNormal(r) ? `<span><b>${all.length}</b> Pokémon</span>` : `<span><b>${s.used}</b>/${runRows(r).length} encounters</span>`}<span class="${s.party > 6 ? 'bad' : ''}"><b>${s.party}</b>/6 party</span><span><b>${s.box}</b> boxed</span>${isNormal(r) ? '' : `<span><b>${s.dead}</b> dead</span><span><b>${s.lost}</b> missed</span>`}<span><b>${r.beat}</b>/${NBOSS.length} bosses</span></div>
       <div class="nplayer" role="group" aria-label="Player" style="display:none"><span class="sp">Player</span><button data-hero="Lucas" aria-pressed="${r.hero === 'Lucas'}">♂ Boy</button><button data-hero="Dawn" aria-pressed="${r.hero === 'Dawn'}">♀ Girl</button>
         <span class="sp">${r.hero ? `You battle Pokémon Trainer ${r.hero === 'Lucas' ? 'Dawn' : 'Lucas'}.` : 'Pick one to see only the assistant you battle (a boy faces Dawn, a girl faces Lucas).'}</span></div>
-      <div class="tbtns" style="margin-top:10px"><button class="btn primary" id="nteam" ${s.party ? '' : 'disabled'}>Check party in Team builder</button><button class="btn" id="ndup">Duplicate</button><button class="btn danger" id="ndel" ${NZ.runs.length < 2 ? 'disabled' : ''}>Delete</button></div></div>
+      <div class="tbtns" style="margin-top:10px"><button class="btn" id="ndup">Duplicate</button><button class="btn danger" id="ndel" ${NZ.runs.length < 2 ? 'disabled' : ''}>Delete</button></div></div>
     ${cap}
     ${nTrainersHtml(r)}
     <section class="card full nzone" data-zone="party" data-sec="party"><h3>Party · ${party.length}/6</h3>${verdicts}${party.length ? `<div class="pslots">${party.map(x => monEditor(x.row, x.e, r, ctx)).join('')}</div>` : `<p class="empty">${isNormal(r) ? 'Add a Pokémon below and it joins your party.' : 'Pick a Pokémon on an encounter below and it joins your party.'}</p>`}
@@ -6738,7 +6740,10 @@ function pmonChange(t, r, refresh, commit) {
   else if (fld === 'evo') { if (+t.value) { nEvolve(e, +t.value); commit() } return true }
   else if (fld === 'hfresh') { const x = (e.hist || [])[+t.dataset.i]; if (x) x.fresh = t.checked }
   else if (fld === 'stat') { e.stats = e.stats || {}; if (t.value) e.stats[t.dataset.s] = +t.value; else delete e.stats[t.dataset.s]; nLog(e) }
-  else if (fld === 'move') { e.moves = [0, 1, 2, 3].map(i => (e.moves || [])[i] || ''); e.moves[+t.dataset.i] = t.value }
+  else if (fld === 'move' && t.value === '__other') {   // swap in the full move list; nothing changes until a move is picked
+    const cur = (e.moves || [])[+t.dataset.i] || ''; t.innerHTML = nMoveOptions(mons[e.n - 1], e, cur, true); t.value = cur;
+    try { t.showPicker() } catch (_) { t.focus() } return true }
+  else if (fld === 'move') { e.moves =[0, 1, 2, 3].map(i => (e.moves || [])[i] || ''); e.moves[+t.dataset.i] = t.value }
   saveRuns(); renderRunList();
   const er = ND.querySelector(`.enc[data-k="${CSS.escape(k)}"]`);
   if (er && fld === 'lv') er.querySelector('.lv').value = e.lv || '';
@@ -7066,7 +7071,7 @@ function renderIv() {
         <label>Pokémon<input id="ivmon" list="monlist" value="${m ? esc(m.name) : ''}" placeholder="Name or #" autocomplete="off" ${lk ? 'disabled title="Set by the linked Nuzlocke Pokémon"' : ''}></label>
         ${m && nEvoSelect({ n: IVS.n }, 'id="ivevo"') ? `<label title="Record an evolution: earlier levels stay in the log as ${esc(m.name)}, and a new row opens for its stats as the new species">Evolve${nEvoSelect({ n: IVS.n }, 'id="ivevo"')}</label>` : ''}
         <label>Nature<select id="ivnat"><option value="">— pick —</option>${NATURES.map(n => `<option value="${n}" ${n === IVS.nat ? 'selected' : ''}>${n} (${natDesc(n)})</option>`).join('')}</select></label>
-        <label>Characteristic (optional)<select id="ivch"><option value="">—</option>${chOpts}</select></label>
+        ${HASCHAR ? `<label>Characteristic (optional)<select id="ivch"><option value="">—</option>${chOpts}</select></label>` : ""}
         <label title="Hidden Power's type, from its summary screen or a move tutor/TM check. Each IV's odd/even bit sets it, so it narrows every stat.">Hidden Power type (optional)<select id="ivhpt"><option value="">—</option>${HPTYPES.map(t => `<option value="${t}" ${t === IVS.hpt ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       </div>
       ${lk ? `<p class="ivlinked">Linked to <b>${esc(lk.e.nick || monName(lk.e.n))}</b> in “${esc(lk.run.name)}”. Changes here save to its Nuzlocke card, and its card shows the same IVs and EVs.</p>` : ''}${m ? `<div class="ivmon"><img src="${nimg(m.num)}" alt=""><div><div class="nn">${esc(m.name)}</div><div class="stypes">${m.v[ver].types.map(typeBadge).join('')}</div></div></div>` : ''}</div>
