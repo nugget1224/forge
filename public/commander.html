@@ -191,6 +191,112 @@ textarea { resize: vertical; }
 .mobile-nav-item.active { color: var(--purple); }
 .mobile-nav-item svg { width: 20px; height: 20px; }
 
+/* ── Life counter tab ─────────────────────────────────────────── */
+.lc-hidden { display: none !important; }
+#page-life { max-width: 560px; }
+.lc-label { font-family: 'DM Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); margin-bottom: 10px; }
+.lc-seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.lc-seg button { flex: 1; min-width: 48px; padding: 10px 0; background: var(--surface2); border: 1px solid var(--border2); border-radius: 8px; font-size: 15px; font-family: 'DM Mono', monospace; color: var(--text2); cursor: pointer; }
+.lc-seg button.on { background: var(--purple-dim); border-color: var(--purple); color: var(--purple); }
+.lc-seg input { flex: 1; min-width: 70px; padding: 10px; font-family: 'DM Mono', monospace; font-size: 15px; text-align: center; }
+.lc-prow { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; padding: 12px 0; border-top: 1px solid var(--border); }
+.lc-prow:first-child { border-top: none; padding-top: 0; }
+.lc-prow input[type=text] { width: 100%; font-size: 14px; padding: 9px 10px; }
+.lc-check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); white-space: nowrap; cursor: pointer; }
+.lc-check input, .lc-opt input { accent-color: var(--purple); width: 18px; height: 18px; padding: 0; flex-shrink: 0; }
+.lc-swatches { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+.lc-sw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; background: var(--c); opacity: 0.85; cursor: pointer; padding: 0; }
+.lc-sw.on { border-color: var(--text); opacity: 1; box-shadow: 0 0 0 2px var(--bg) inset; }
+.lc-sw.taken { opacity: 0.2; }
+.lc-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13px; color: var(--text2); cursor: pointer; }
+.lc-big { width: 100%; padding: 13px; font-size: 15px; margin-bottom: 16px; }
+
+#lc-game { position: fixed; inset: 0; z-index: 300; background: var(--bg); display: grid; gap: 4px;
+  padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+  user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+#lc-game * { -webkit-tap-highlight-color: transparent; }
+#lc-game button { font-family: inherit; color: inherit; cursor: pointer; }
+.lc-cell { position: relative; container-type: size; overflow: hidden; border-radius: 14px; min-width: 0; min-height: 0; }
+.lc-pan { position: absolute; left: 50%; top: 50%; width: 100cqw; height: 100cqh; transform: translate(-50%, -50%) rotate(var(--r)); container-type: size; border-radius: 14px; overflow: hidden;
+  background: color-mix(in srgb, var(--c) 16%, #121212); border: 1px solid color-mix(in srgb, var(--c) 35%, #1a1a1a); transition: filter .3s, box-shadow .3s; }
+.lc-pan.side { width: 100cqh; height: 100cqw; }
+.lc-pan.dead { filter: grayscale(.85) brightness(.55); }
+.lc-pan.chosen { box-shadow: 0 0 0 3px var(--c) inset, 0 0 30px color-mix(in srgb, var(--c) 60%, transparent) inset; }
+.lc-tap { position: absolute; top: 0; bottom: 0; width: 50%; z-index: 1; }
+.lc-tap.minus { left: 0; } .lc-tap.plus { right: 0; }
+.lc-tap:active { background: rgba(255,255,255,.04); }
+.lc-hint { position: absolute; top: 50%; transform: translateY(-50%); font-family: 'DM Mono', monospace; font-size: min(14cqh, 9cqw); color: color-mix(in srgb, var(--c) 45%, transparent); pointer-events: none; z-index: 2; }
+.lc-hint.m { left: 7cqw; } .lc-hint.p { right: 7cqw; }
+.lc-pname { position: absolute; top: 4cqh; left: 0; right: 0; text-align: center; z-index: 10; pointer-events: none; font-size: min(9cqh, 6cqw); color: var(--c); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 22cqw; }
+.lc-life { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-56%); text-align: center; pointer-events: none; z-index: 2; font-family: 'DM Mono', monospace; font-weight: 500; font-size: min(42cqh, 30cqw); line-height: 1; letter-spacing: -0.04em; }
+.lc-delta { position: absolute; left: 50%; top: 50%; transform: translate(calc(min(19cqh, 14cqw)), -170%); font-family: 'DM Mono', monospace; font-size: min(10cqh, 7cqw); pointer-events: none; z-index: 2; opacity: 0; transition: opacity .25s; }
+.lc-delta.show { opacity: 1; }
+.lc-delta.neg { color: var(--red); } .lc-delta.pos { color: var(--accent); }
+.lc-why { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(calc(min(21cqh, 15cqw) - 30%)); text-align: center; font-family: 'DM Mono', monospace; font-size: min(7cqh, 4.5cqw); color: var(--red); pointer-events: none; z-index: 2; letter-spacing: .06em; text-transform: uppercase; }
+.lc-chips { position: absolute; left: 0; right: 0; bottom: 4cqh; display: flex; justify-content: center; gap: 2cqw; z-index: 3; padding: 0 3cqw; }
+.lc-chip { display: inline-flex; align-items: center; gap: 1.2cqw; border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.35); border-radius: 999px; padding: min(2.2cqh,1.6cqw) min(4cqh,3cqw); font-family: 'DM Mono', monospace; font-size: min(7.5cqh, 5cqw); color: var(--text2) !important; white-space: nowrap; }
+.lc-chip.hot { color: var(--text) !important; border-color: color-mix(in srgb, var(--c) 60%, transparent); }
+.lc-chip.lethal { color: var(--red) !important; border-color: var(--red); }
+.lc-chip svg { width: 1.1em; height: 1.1em; }
+.lc-dots { display: inline-flex; gap: .4em; align-items: center; }
+.lc-dot { display: inline-flex; align-items: center; gap: .2em; }
+.lc-dot i { width: .55em; height: .55em; border-radius: 50%; background: var(--dc); display: inline-block; }
+
+.lc-ov { position: absolute; inset: 0; z-index: 10; background: color-mix(in srgb, var(--c) 10%, #0d0d0d); display: flex; flex-direction: column; font-size: min(6.5cqh, 4.2cqw); }
+.lc-ov-head { display: flex; align-items: center; justify-content: space-between; padding: 2.5cqh 4cqw 1.5cqh; border-bottom: 1px solid rgba(255,255,255,.08); }
+.lc-ov-title { color: var(--c); font-weight: 500; }
+.lc-ov-x { background: var(--surface2); border: 1px solid var(--border2); border-radius: 8px; padding: .25em .9em; font-size: 1em; }
+.lc-ov-body { flex: 1; overflow-y: auto; padding: 1cqh 4cqw 2cqh; display: grid; grid-template-columns: 1fr 1fr; gap: 0 5cqw; align-content: start; }
+.lc-ov-sec { grid-column: 1 / -1; font-family: 'DM Mono', monospace; font-size: .72em; letter-spacing: .08em; text-transform: uppercase; color: var(--text3); padding: 1.6cqh 0 .4cqh; }
+.lc-pair { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 5cqw; }
+.lc-ctr { display: flex; align-items: center; justify-content: space-between; gap: .4em; padding: .45em 0; border-bottom: 1px solid rgba(255,255,255,.05); min-width: 0; }
+.lc-ctr-name { display: flex; align-items: center; gap: .45em; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text2); }
+.lc-ctr-name i { flex-shrink: 0; width: .65em; height: .65em; border-radius: 50%; background: var(--dc); }
+.lc-ctr-name span { overflow: hidden; text-overflow: ellipsis; }
+.lc-ctr-name svg { width: 1em; height: 1em; flex-shrink: 0; }
+.lc-step { display: flex; align-items: center; gap: .35em; flex-shrink: 0; }
+.lc-step button { width: 1.9em; height: 1.9em; border-radius: 8px; border: 1px solid var(--border2); background: var(--surface2); font-size: 1em; line-height: 1; padding: 0; }
+.lc-step button:active { background: var(--border2); }
+.lc-step b { min-width: 1.6em; text-align: center; font-family: 'DM Mono', monospace; font-weight: 500; }
+.lc-step b.lethal { color: var(--red); }
+@container (max-width: 440px) {
+  .lc-ov-body { grid-template-columns: 1fr; }
+  .lc-ov { font-size: min(7cqh, 4.6cqw); }
+  .lc-pair .lc-ctr-name span { display: none; }
+  .lc-ov-sec { padding-top: 1cqh; }
+}
+
+#lc-menuBtn { position: fixed; z-index: 310; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--border2); background: #0f0f0f; display: grid; place-items: center; box-shadow: 0 0 0 5px var(--bg); transform: translate(-50%, -50%); cursor: pointer; padding: 0; }
+#lc-menuBtn svg { width: 20px; height: 20px; stroke: var(--text2); }
+body.lc-sheet-open #lc-menuBtn { opacity: .15; pointer-events: none; }
+body.lc-playing { overflow: hidden; }
+/* first-player games */
+body.lc-fx-on #lc-menuBtn { display: none; }
+#lc-fx { position: fixed; inset: 0; z-index: 305; }
+#lc-fx-hint { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 306; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text2); background: rgba(0,0,0,.7); border: 1px solid var(--border2); border-radius: 999px; padding: 6px 12px; pointer-events: none; animation: lc-fade .4s both; }
+#lc-arrow { position: fixed; z-index: 306; pointer-events: none; transform: translate(-50%, -50%) rotate(var(--a, 0deg)); color: var(--ac, #f0ede8); transition: opacity .5s, color .15s; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--ac, #fff) 70%, transparent)); }
+#lc-arrow svg { width: 100%; height: 100%; display: block; }
+.lc-roll { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 10%, #0d0d0d); transition: opacity .3s; }
+.lc-die { width: min(46cqh, 32cqw); aspect-ratio: 1; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); background: var(--c); color: #111; display: grid; place-items: center; font-family: 'DM Mono', monospace; font-weight: 500; font-size: min(20cqh, 14cqw); transition: opacity .3s, filter .3s; }
+.lc-die.rolling { animation: lc-shake .11s infinite alternate; }
+.lc-die.landed { animation: lc-pop .35s cubic-bezier(.2,1.6,.4,1); }
+.lc-roll.lose .lc-die { opacity: .3; filter: grayscale(1); }
+.lc-roll ~ .lc-win { top: 86%; font-size: min(7cqh, 5cqw); }
+.lc-roll-note { position: absolute; top: 21cqh; transform: translateY(-50%); left: 0; right: 0; text-align: center; font-family: 'DM Mono', monospace; font-size: min(7cqh, 4.5cqw); letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+.lc-win { position: absolute; left: 50%; top: 50%; z-index: 11; transform: translate(-50%, -50%); white-space: nowrap; background: var(--c); color: #111; font-family: 'DM Mono', monospace; font-weight: 500; letter-spacing: .1em; font-size: min(9cqh, 6cqw); padding: .5em 1.1em; border-radius: 999px; box-shadow: 0 0 40px color-mix(in srgb, var(--c) 70%, transparent); animation: lc-win .55s cubic-bezier(.2,1.6,.4,1) both; }
+.lc-1st { display: inline-block; font-family: 'DM Mono', monospace; font-size: .7em; line-height: 1.4; background: var(--c); color: #111; border-radius: 4px; padding: 0 .4em; margin-left: .45em; vertical-align: .12em; }
+@keyframes lc-shake { from { transform: rotate(-9deg) scale(.96); } to { transform: rotate(9deg) scale(1.04); } }
+@keyframes lc-pop { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes lc-win { 0% { transform: translate(-50%, -50%) scale(.2); opacity: 0; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+@keyframes lc-fade { from { opacity: 0; } to { opacity: 1; } }
+
+#lc-menu, #lc-first { position: fixed; inset: 0; z-index: 320; background: rgba(0,0,0,.65); display: grid; place-items: center; padding: 16px; }
+.lc-sheet { width: 100%; max-width: 340px; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius-lg); padding: 16px; }
+.lc-sheet h3 { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 22px; margin-bottom: 12px; }
+.lc-mi { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 8px; font-size: 14px; font-family: 'DM Sans', sans-serif; text-decoration: none; color: var(--text); cursor: pointer; }
+.lc-mi:disabled { opacity: .35; }
+.lc-mi small { margin-left: auto; color: var(--text3); font-family: 'DM Mono', monospace; font-size: 11px; }
+
 @media (max-width: 700px) {
   .sidebar { display: none; }
   .mobile-nav { display: block; }
@@ -237,6 +343,7 @@ textarea { resize: vertical; }
     <button class="tab-btn active" id="tab-library" onclick="showTab('library')">My Decks</button>
     <button class="tab-btn" id="tab-build" onclick="showTab('build')">Build / Edit</button>
     <button class="tab-btn" id="tab-settings" onclick="showTab('settings')">Settings</button>
+    <button class="tab-btn" id="tab-life" onclick="showTab('life')">Life</button>
   </div>
 
   <!-- LIBRARY TAB -->
@@ -414,7 +521,62 @@ textarea { resize: vertical; }
       </div>
     </div>
   </div>
+
+  <!-- LIFE COUNTER TAB -->
+  <div id="page-life" style="display:none;">
+    <button id="lc-resume" class="btn btn-accent lc-big lc-hidden">Resume game</button>
+
+    <div class="section">
+      <div class="lc-label">Players</div>
+      <div class="lc-seg" id="lc-count"></div>
+    </div>
+
+    <div class="section">
+      <div class="lc-label">Starting life</div>
+      <div class="lc-seg" id="lc-lifeSeg"></div>
+    </div>
+
+    <div class="section">
+      <div class="lc-label">Names &amp; colors</div>
+      <div id="lc-rows"></div>
+    </div>
+
+    <div class="section">
+      <div class="lc-label">Options</div>
+      <label class="lc-opt">Commander damage also lowers life <input type="checkbox" id="lc-optCmdLife"></label>
+      <label class="lc-opt">Keep screen awake during game <input type="checkbox" id="lc-optWake"></label>
+      <label class="lc-opt">Sound effects (first-player games) <input type="checkbox" id="lc-optSound"></label>
+    </div>
+
+    <button id="lc-start" class="btn btn-accent lc-big">Start game</button>
+  </div>
 </main>
+
+<!-- Life counter: full-screen game board -->
+<div id="lc-game" class="lc-hidden"></div>
+<button id="lc-menuBtn" class="lc-hidden" aria-label="Game menu">
+  <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+</button>
+<div id="lc-menu" class="lc-hidden">
+  <div class="lc-sheet">
+    <h3>Game</h3>
+    <button class="lc-mi" id="lc-mUndo">↶ Undo <small id="lc-undoCount"></small></button>
+    <button class="lc-mi" id="lc-mFirst">🎲 Who goes first?</button>
+    <button class="lc-mi" id="lc-mLayout">⟲ Change seating layout <small id="lc-layoutName"></small></button>
+    <button class="lc-mi" id="lc-mRestart">↻ Restart (same players)</button>
+    <button class="lc-mi" id="lc-mSetup">⚙ New game / setup</button>
+    <button class="lc-mi" id="lc-mDecks">← Back to decks</button>
+    <button class="lc-mi" id="lc-mClose" style="justify-content:center;margin-bottom:0">Close</button>
+  </div>
+</div>
+<div id="lc-first" class="lc-hidden">
+  <div class="lc-sheet">
+    <h3>Who goes first?</h3>
+    <button class="lc-mi" id="lc-fSpin">🧭 Spin the arrow <small>it picks a seat</small></button>
+    <button class="lc-mi" id="lc-fDice">🎲 Roll d20s <small>highest wins</small></button>
+    <button class="lc-mi" id="lc-fSkip" style="justify-content:center;margin-bottom:0">Skip</button>
+  </div>
+</div>
 
 <!-- Hover preview -->
 <div id="card-hover-preview"><img id="card-hover-img" /></div>
@@ -437,6 +599,12 @@ textarea { resize: vertical; }
         <path d="M3 13l2-2 7-7-2-2-7 7-2 2h2z"/><path d="M10 4l2 2"/>
       </svg>
       Build
+    </button>
+    <button class="mobile-nav-item" id="mob-tab-life" onclick="showTab('life')">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 13.7s-5-3.1-5-6.8A2.9 2.9 0 0 1 8 5.1a2.9 2.9 0 0 1 5 1.8c0 3.7-5 6.8-5 6.8z"/>
+      </svg>
+      Life
     </button>
     <a class="mobile-nav-item" href="/" style="text-decoration:none;">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8l6-6 6 6"/><path d="M4 6v7h3v-3h2v3h3V6"/></svg>
@@ -977,9 +1145,13 @@ function showTab(name) {
   document.getElementById('page-library').style.display  = name === 'library'  ? '' : 'none';
   document.getElementById('page-build').style.display    = name === 'build'    ? '' : 'none';
   document.getElementById('page-settings').style.display = name === 'settings' ? '' : 'none';
+  document.getElementById('page-life').style.display     = name === 'life'     ? '' : 'none';
   document.getElementById('tab-library').classList.toggle('active', name === 'library');
   document.getElementById('tab-build').classList.toggle('active', name === 'build');
   document.getElementById('tab-settings').classList.toggle('active', name === 'settings');
+  document.getElementById('tab-life').classList.toggle('active', name === 'life');
+  if (name === 'life') LifeCounter.showSetup();
+  history.replaceState(null, '', location.pathname + (name === 'life' ? '#life' : ''));
   if (name === 'settings') {
     const sel = document.getElementById('price-source-select');
     if (sel) sel.value = _priceSource;
@@ -1552,6 +1724,597 @@ function onACKeydown(event, dropdownId, selectFn) {
 // ── Init ───────────────────────────────────────────────────────────────────────
 document.documentElement.style.setProperty('--grid-min', _gridScale + 'px');
 load();
+</script>
+
+<script>
+// ── Life counter (Life tab) ────────────────────────────────────────────────────
+// Self-contained: own storage key, no /api sync, nothing leaks into the deck code's globals
+// except the LifeCounter handle used by showTab().
+const LifeCounter = (() => {
+const KEY = 'forge_life_v1';
+const COLORS = ['#ff6b6b', '#6baeff', '#6bf5a0', '#ffc96b', '#b06bff', '#ff8fd0', '#5ee0e0', '#e8e4da'];
+const LIVES = [20, 30, 40];
+const ICON = {
+  poison: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c3 4 6 7.2 6 11a6 6 0 0 1-12 0c0-3.8 3-7 6-11z"/></svg>',
+  xp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg>',
+  cmd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>',
+};
+
+// Seating layouts, written for a portrait screen lying flat on the table.
+// rot = which way each player's panel faces: 0 = bottom edge, 180 = top, 90 = left side, -90 = right side.
+const LAYOUTS = {
+  2: [ { name: 'Facing',  areas: ['a', 'b'], rows: '1fr 1fr', rot: [180, 0] },
+       { name: 'Sides',   areas: ['a b'], rows: '1fr', rot: [90, -90] } ],
+  3: [ { name: 'Sides + end', areas: ['a b', 'a b', 'c c'], rows: '1fr 1fr 1fr', rot: [90, -90, 0] },
+       { name: 'Head + sides', areas: ['a a', 'b c', 'b c'], rows: '1fr 1fr 1fr', rot: [180, 90, -90] } ],
+  4: [ { name: 'Sides',   areas: ['a b', 'c d'], rows: '1fr 1fr', rot: [90, -90, 90, -90] },
+       { name: 'Around',  areas: ['a a', 'b c', 'd d'], rows: '1fr 1.6fr 1fr', rot: [180, 90, -90, 0] } ],
+  5: [ { name: 'Sides + end', areas: ['a b', 'c d', 'e e'], rows: '1.6fr 1.6fr 1fr', rot: [90, -90, 90, -90, 0] },
+       { name: 'Head + sides', areas: ['a a', 'b c', 'd e'], rows: '1fr 1.6fr 1.6fr', rot: [180, 90, -90, 90, -90] } ],
+  6: [ { name: 'Sides',   areas: ['a b', 'c d', 'e f'], rows: '1fr 1fr 1fr', rot: [90, -90, 90, -90, 90, -90] },
+       { name: 'Around',  areas: ['a a', 'b c', 'd e', 'f f'], rows: '1fr 1.6fr 1.6fr 1fr', rot: [180, 90, -90, 90, -90, 0] } ],
+};
+// When the screen is landscape the portrait layout is mirrored across its diagonal.
+const LANDSCAPE_ROT = { 0: -90, 180: 90, 90: 180, '-90': 0 };
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ── State ───────────────────────────────────────────────
+let store = loadStore();
+function loadStore() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  s = s || {};
+  s.setup = s.setup || { count: 4, life: 40, players: [] };
+  s.opts = Object.assign({ cmdLife: true, wake: true, sound: true }, s.opts);
+  for (let i = 0; i < 6; i++) {
+    s.setup.players[i] = Object.assign({ name: 'Player ' + (i + 1), color: COLORS[i], partner: false }, s.setup.players[i]);
+  }
+  s.history = s.history || [];
+  return s;
+}
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+const G = () => store.game;
+
+// ── Setup (the Life tab itself) ─────────────────────────
+function renderSetup() {
+  const su = store.setup;
+  $('lc-count').innerHTML = [2, 3, 4, 5, 6].map(n => `<button class="${n === su.count ? 'on' : ''}" data-n="${n}">${n}</button>`).join('');
+  const custom = !LIVES.includes(su.life);
+  $('lc-lifeSeg').innerHTML = LIVES.map(l => `<button class="${l === su.life ? 'on' : ''}" data-l="${l}">${l}</button>`).join('') +
+    `<input type="number" min="1" max="999" placeholder="custom" value="${custom ? su.life : ''}">`;
+  const used = su.players.slice(0, su.count).map(p => p.color);
+  $('lc-rows').innerHTML = su.players.slice(0, su.count).map((p, i) => `
+    <div class="lc-prow" data-i="${i}">
+      <input type="text" value="${esc(p.name)}" maxlength="18" data-f="name" placeholder="Player ${i + 1}">
+      <label class="lc-check"><input type="checkbox" data-f="partner" ${p.partner ? 'checked' : ''}> Partner</label>
+      <div class="lc-swatches">${COLORS.map(c => `<button class="lc-sw ${c === p.color ? 'on' : used.includes(c) ? 'taken' : ''}" style="--c:${c}" data-c="${c}" aria-label="color"></button>`).join('')}</div>
+    </div>`).join('');
+  $('lc-optCmdLife').checked = store.opts.cmdLife;
+  $('lc-optWake').checked = store.opts.wake;
+  $('lc-optSound').checked = store.opts.sound;
+  $('lc-resume').classList.toggle('lc-hidden', !store.game);
+}
+
+$('lc-count').onclick = e => { const n = +e.target.dataset.n; if (n) { store.setup.count = n; persist(); renderSetup(); } };
+$('lc-lifeSeg').onclick = e => { const l = +e.target.dataset.l; if (l) { store.setup.life = l; persist(); renderSetup(); } };
+$('lc-lifeSeg').oninput = e => { const v = parseInt(e.target.value); if (v > 0) { store.setup.life = Math.min(v, 999); persist(); $('lc-lifeSeg').querySelectorAll('button').forEach(b => b.classList.remove('on')); } };
+$('lc-rows').oninput = e => {
+  const row = e.target.closest('.lc-prow'); if (!row) return;
+  const p = store.setup.players[+row.dataset.i];
+  if (e.target.dataset.f === 'name') p.name = e.target.value;
+  if (e.target.dataset.f === 'partner') p.partner = e.target.checked;
+  persist();
+};
+$('lc-rows').onclick = e => {
+  const c = e.target.dataset.c; if (!c) return;
+  const i = +e.target.closest('.lc-prow').dataset.i, ps = store.setup.players;
+  const other = ps.slice(0, store.setup.count).findIndex((p, j) => j !== i && p.color === c);
+  if (other >= 0) ps[other].color = ps[i].color; // swap colors rather than allow duplicates
+  ps[i].color = c; persist(); renderSetup();
+};
+$('lc-optCmdLife').onchange = e => { store.opts.cmdLife = e.target.checked; persist(); };
+$('lc-optWake').onchange = e => { store.opts.wake = e.target.checked; persist(); };
+$('lc-optSound').onchange = e => { store.opts.sound = e.target.checked; persist(); };
+$('lc-start').onclick = () => {
+  if (store.game && !confirm('Start a new game? The current game will be discarded.')) return;
+  newGame(); showGame(); openFirstChooser();
+};
+$('lc-resume').onclick = () => showGame();
+
+function newGame() {
+  const su = store.setup;
+  store.game = {
+    startLife: su.life, layout: store.game ? store.game.layout || 0 : 0,
+    players: su.players.slice(0, su.count).map((p, i) => ({
+      name: (p.name || '').trim() || 'Player ' + (i + 1), color: p.color, partner: p.partner,
+      life: su.life, poison: 0, xp: 0, cmd: {},
+    })),
+  };
+  if (store.game.layout >= LAYOUTS[su.count].length) store.game.layout = 0;
+  store.history = []; lastKey = '';
+  for (const k in deltas) { clearTimeout(deltas[k].t); delete deltas[k]; }
+  persist();
+}
+
+// ── Game helpers ────────────────────────────────────────
+function cmdFrom(p, src) { const a = p.cmd[src]; return a ? a[0] + a[1] : 0; }
+function deathReason(p) {
+  if (p.life <= 0) return 'out of life';
+  if (p.poison >= 10) return '10 poison';
+  for (const k in p.cmd) if (p.cmd[k][0] >= 21 || p.cmd[k][1] >= 21) return '21 commander damage';
+  return '';
+}
+
+// Undo history: rapid changes to the same counter collapse into one undo step.
+let lastKey = '', lastAt = 0;
+function snapshot(key) {
+  const now = Date.now();
+  if (key !== lastKey || now - lastAt > 1500) {
+    store.history.push(JSON.stringify(G().players));
+    if (store.history.length > 150) store.history.shift();
+  }
+  lastKey = key; lastAt = now;
+}
+function undo() {
+  if (!store.history.length) return;
+  G().players = JSON.parse(store.history.pop());
+  lastKey = ''; persist(); renderBoard();
+}
+
+const deltas = {}; // per-player running change indicator
+function bumpDelta(i, d) {
+  const x = deltas[i] || (deltas[i] = { v: 0, t: 0 });
+  x.v += d; clearTimeout(x.t);
+  x.t = setTimeout(() => { x.v = 0; updatePanel(i); }, 1800);
+}
+function changeLife(i, d) {
+  snapshot(i + ':life');
+  G().players[i].life += d; bumpDelta(i, d);
+  persist(); updatePanel(i);
+}
+function changeCounter(i, field, d) {
+  const p = G().players[i];
+  const v = Math.max(0, p[field] + d); if (v === p[field]) return;
+  snapshot(i + ':' + field);
+  p[field] = v; persist(); updatePanel(i);
+}
+function changeCmd(i, src, slot, d) {
+  const p = G().players[i];
+  const arr = p.cmd[src] || (p.cmd[src] = [0, 0]);
+  const v = Math.max(0, arr[slot] + d), real = v - arr[slot];
+  if (!real) return;
+  snapshot(i + ':cmd' + src + slot);
+  arr[slot] = v;
+  if (store.opts.cmdLife) { p.life -= real; bumpDelta(i, -real); }
+  persist(); updatePanel(i);
+}
+
+// ── Board rendering ─────────────────────────────────────
+let openSheet = -1;
+const isLandscape = () => innerWidth > innerHeight;
+const playing = () => !$('lc-game').classList.contains('lc-hidden');
+
+function currentLayout() {
+  const g = G(), L = LAYOUTS[g.players.length][g.layout || 0];
+  const grid = L.areas.map(r => r.split(' '));
+  if (grid[0].length === 1) grid.forEach(r => r.push(r[0])); // single-column layouts span both columns
+  if (!isLandscape()) return { L, grid, rows: L.rows, cols: '1fr 1fr', rot: L.rot };
+  const t = grid[0].map((_, c) => grid.map(r => r[c]));
+  return { L, grid: t, rows: '1fr 1fr', cols: L.rows, rot: L.rot.map(r => LANDSCAPE_ROT[r]) };
+}
+
+function renderBoard() {
+  const g = G(), el = $('lc-game'), lay = currentLayout();
+  el.style.gridTemplateAreas = lay.grid.map(r => `"${r.join(' ')}"`).join(' ');
+  el.style.gridTemplateRows = lay.rows;
+  el.style.gridTemplateColumns = lay.cols;
+  el.innerHTML = g.players.map((p, i) => {
+    const r = lay.rot[i], side = r === 90 || r === -90;
+    return `<div class="lc-cell" style="grid-area:${'abcdef'[i]}">
+      <div class="lc-pan ${side ? 'side' : ''}" id="lc-pan${i}" style="--c:${p.color};--r:${r}deg">
+        <div class="lc-pname">${pnameHTML(i)}</div>
+        <div class="lc-tap minus" data-p="${i}" data-d="-1"></div>
+        <div class="lc-tap plus" data-p="${i}" data-d="1"></div>
+        <div class="lc-hint m">−</div><div class="lc-hint p">+</div>
+        <div class="lc-life"></div>
+        <div class="lc-delta"></div>
+        <div class="lc-why"></div>
+        <div class="lc-chips">
+          <button class="lc-chip" data-sheet="${i}">${ICON.poison}<span></span></button>
+          <button class="lc-chip" data-sheet="${i}">${ICON.xp}<span></span></button>
+          <button class="lc-chip" data-sheet="${i}">${ICON.cmd}<span class="lc-dots"></span></button>
+        </div>
+        <div class="lc-ov lc-hidden"></div>
+      </div>
+    </div>`;
+  }).join('');
+  g.players.forEach((_, i) => updatePanel(i));
+  if (openSheet >= 0) openCounters(openSheet);
+  placeMenuButton();
+  $('lc-undoCount').textContent = store.history.length ? store.history.length + ' step' + (store.history.length > 1 ? 's' : '') : '';
+  $('lc-layoutName').textContent = lay.L.name;
+}
+
+function placeMenuButton() {
+  // Snap to the internal panel corner closest to the board's center, so the button sits
+  // where panels meet instead of over a player's name or life total.
+  const b = $('lc-menuBtn'), r = $('lc-game').getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const cells = [...document.querySelectorAll('.lc-cell')].map(c => c.getBoundingClientRect());
+  const pts = cells.flatMap(c => [[c.left - 2, c.top - 2], [c.right + 2, c.top - 2], [c.left - 2, c.bottom + 2], [c.right + 2, c.bottom + 2]])
+    .filter(([x, y]) => x > r.left + 20 && x < r.right - 20 && y > r.top + 20 && y < r.bottom - 20);
+  const [x, y] = pts.length ? pts.reduce((a, p) => Math.hypot(p[0] - cx, p[1] - cy) < Math.hypot(a[0] - cx, a[1] - cy) ? p : a) : [cx, cy];
+  b.style.left = x + 'px'; b.style.top = y + 'px';
+}
+
+function updatePanel(i) {
+  const p = G().players[i], pan = $('lc-pan' + i); if (!pan) return;
+  pan.querySelector('.lc-life').textContent = p.life;
+  const d = deltas[i] ? deltas[i].v : 0, de = pan.querySelector('.lc-delta');
+  if (d) de.textContent = d > 0 ? '+' + d : d;
+  de.className = 'lc-delta' + (d ? ' show ' + (d < 0 ? 'neg' : 'pos') : '');
+  const why = deathReason(p);
+  pan.classList.toggle('dead', !!why);
+  pan.querySelector('.lc-why').textContent = why ? '☠ ' + why : '';
+
+  const [cp, cx, cc] = pan.querySelectorAll('.lc-chip');
+  cp.querySelector('span').textContent = p.poison;
+  cp.classList.toggle('hot', p.poison > 0); cp.classList.toggle('lethal', p.poison >= 10);
+  cx.querySelector('span').textContent = p.xp;
+  cx.classList.toggle('hot', p.xp > 0);
+  const srcs = G().players.map((o, j) => ({ o, j, v: cmdFrom(p, j) })).filter(s => s.v > 0);
+  cc.querySelector('.lc-dots').innerHTML = srcs.length
+    ? srcs.map(s => `<span class="lc-dot" style="--dc:${s.o.color}"><i></i>${s.v}</span>`).join('')
+    : '0';
+  cc.classList.toggle('hot', srcs.length > 0);
+  cc.classList.toggle('lethal', srcs.some(s => p.cmd[s.j][0] >= 21 || p.cmd[s.j][1] >= 21));
+
+  if (openSheet === i) {
+    pan.querySelectorAll('.lc-ov [data-v]').forEach(b => {
+      const [kind, a, s] = b.dataset.v.split(':');
+      const v = kind === 'cmd' ? (p.cmd[a] ? p.cmd[a][s] : 0) : p[kind];
+      b.textContent = v;
+      b.classList.toggle('lethal', kind === 'cmd' ? v >= 21 : kind === 'poison' && v >= 10);
+    });
+    pan.querySelector('.lc-ov-life').textContent = p.life;
+  }
+}
+
+function stepper(key) {
+  return `<div class="lc-step"><button data-step="${key}" data-d="-1">−</button><b data-v="${key}">0</b><button data-step="${key}" data-d="1">+</button></div>`;
+}
+function openCounters(i) {
+  closeCounters();
+  openSheet = i;
+  const g = G(), p = g.players[i], ov = $('lc-pan' + i).querySelector('.lc-ov');
+  const opp = g.players.map((o, j) => ({ o, j })).filter(x => x.j !== i);
+  ov.innerHTML = `
+    <div class="lc-ov-head"><span class="lc-ov-title">${esc(p.name)} · <span class="lc-ov-life"></span> life</span><button class="lc-ov-x" data-close>Done</button></div>
+    <div class="lc-ov-body">
+      <div class="lc-pair">
+        <div class="lc-ctr"><span class="lc-ctr-name">${ICON.poison}<span>Poison</span></span>${stepper('poison')}</div>
+        <div class="lc-ctr"><span class="lc-ctr-name">${ICON.xp}<span>Experience</span></span>${stepper('xp')}</div>
+      </div>
+      <div class="lc-ov-sec">Commander damage taken from${store.opts.cmdLife ? ' · adjusts life' : ''}</div>
+      ${opp.map(({ o, j }) => `
+        <div class="lc-ctr"><span class="lc-ctr-name" style="--dc:${o.color}"><i></i><span>${esc(o.name)}${o.partner ? ' ①' : ''}</span></span>${stepper(`cmd:${j}:0`)}</div>
+        ${o.partner ? `<div class="lc-ctr"><span class="lc-ctr-name" style="--dc:${o.color}"><i></i><span>${esc(o.name)} ②</span></span>${stepper(`cmd:${j}:1`)}</div>` : ''}
+      `).join('')}
+    </div>`;
+  ov.classList.remove('lc-hidden');
+  document.body.classList.add('lc-sheet-open');
+  updatePanel(i);
+}
+function closeCounters() {
+  if (openSheet < 0) return;
+  const pan = $('lc-pan' + openSheet);
+  if (pan) pan.querySelector('.lc-ov').classList.add('lc-hidden');
+  openSheet = -1;
+  document.body.classList.remove('lc-sheet-open');
+}
+
+// ── Input: tap = ±1, hold = ±10 repeating ───────────────
+// Life: hold jumps by 10 every ~half second. Counters (fine=true): hold repeats +1 quickly.
+let hold = null;
+function startHold(fn, el, fine) {
+  stopHold();
+  hold = { fn, el, fired: false };
+  hold.t = setTimeout(function rep() {
+    hold.fired = true; fn(fine ? 1 : 10);
+    if (navigator.vibrate) navigator.vibrate(8);
+    hold.t = setTimeout(rep, fine ? 140 : 550);
+  }, 450);
+}
+function stopHold(commit) {
+  if (!hold) return;
+  clearTimeout(hold.t);
+  if (commit && !hold.fired) hold.fn(1);
+  hold = null;
+}
+
+const board = $('lc-game');
+board.addEventListener('pointerdown', e => {
+  const t = e.target.closest('.lc-tap'), s = e.target.closest('[data-step]');
+  if (t) {
+    const i = +t.dataset.p, d = +t.dataset.d;
+    if (openSheet >= 0) closeCounters();
+    startHold(n => changeLife(i, d * n), t);
+  } else if (s) {
+    const i = openSheet, d = +s.dataset.d, [kind, a, slot] = s.dataset.step.split(':');
+    const fn = kind === 'cmd' ? n => changeCmd(i, +a, +slot, d * n) : n => changeCounter(i, kind, d * n);
+    startHold(fn, s, true);
+  } else return;
+  e.preventDefault();
+});
+addEventListener('pointerup', e => { if (hold) stopHold(e.target.closest('.lc-tap, [data-step]') === hold.el); });
+addEventListener('pointercancel', () => stopHold(false));
+board.addEventListener('pointerleave', () => stopHold(false));
+board.addEventListener('contextmenu', e => e.preventDefault());
+board.addEventListener('click', e => {
+  const c = e.target.closest('[data-sheet]');
+  if (c) { const i = +c.dataset.sheet; openSheet === i ? closeCounters() : openCounters(i); return; }
+  if (e.target.closest('[data-close]')) closeCounters();
+});
+
+// ── Menu ────────────────────────────────────────────────
+const closeMenu = () => $('lc-menu').classList.add('lc-hidden');
+$('lc-menuBtn').onclick = () => { closeCounters(); renderBoard(); $('lc-menu').classList.remove('lc-hidden'); $('lc-mUndo').disabled = !store.history.length; };
+$('lc-menu').onclick = e => { if (e.target.id === 'lc-menu' || e.target.id === 'lc-mClose') closeMenu(); };
+$('lc-mUndo').onclick = () => { undo(); $('lc-mUndo').disabled = !store.history.length; };
+$('lc-mLayout').onclick = () => {
+  const g = G(); g.layout = ((g.layout || 0) + 1) % LAYOUTS[g.players.length].length;
+  persist(); renderBoard();
+};
+$('lc-mRestart').onclick = () => {
+  if (!confirm('Reset every life total and counter?')) return;
+  const g = G(); snapshot('restart'); lastKey = '';
+  g.players.forEach(p => { p.life = g.startLife; p.poison = 0; p.xp = 0; p.cmd = {}; });
+  delete g.first;
+  persist(); closeMenu(); renderBoard(); openFirstChooser();
+};
+$('lc-mSetup').onclick = () => { closeMenu(); hideGame(); showTab('life'); };
+$('lc-mDecks').onclick = () => { closeMenu(); hideGame(); showTab('library'); };
+$('lc-mFirst').onclick = () => { closeMenu(); openFirstChooser(); };
+
+// ── Who goes first: spinning arrow or d20 roll-off ──────
+function pnameHTML(i) {
+  return esc(G().players[i].name) + (G().first === i ? '<span class="lc-1st">1st</span>' : '');
+}
+// Unbiased-enough random int in [0, n) from the crypto RNG.
+const rnd = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+
+let audio = null;
+function beep(freq, dur = 0.035, when = 0, vol = 0.05) {
+  if (!store.opts.sound) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audio.currentTime + when, o = audio.createOscillator(), gn = audio.createGain();
+    o.type = 'triangle'; o.frequency.value = freq;
+    gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(gn).connect(audio.destination); o.start(t); o.stop(t + dur + 0.02);
+  } catch (e) {}
+}
+const tick = (f = 900) => { beep(f); if (navigator.vibrate) navigator.vibrate(6); };
+const fanfare = () => { beep(523, .12, 0, .08); beep(659, .12, .12, .08); beep(784, .3, .24, .08); if (navigator.vibrate) navigator.vibrate([30, 40, 60]); };
+
+function openFirstChooser() { closeCounters(); $('lc-first').classList.remove('lc-hidden'); }
+$('lc-first').onclick = e => { if (e.target.id === 'lc-first' || e.target.id === 'lc-fSkip') $('lc-first').classList.add('lc-hidden'); };
+$('lc-fSpin').onclick = () => { $('lc-first').classList.add('lc-hidden'); spinArrow(); };
+$('lc-fDice').onclick = () => { $('lc-first').classList.add('lc-hidden'); rollDice(); };
+
+let fx = null; // the running first-player game: { timers: [], raf, done }
+function startFx() {
+  endFx();
+  closeCounters();
+  fx = { timers: [], raf: 0, done: false };
+  delete G().first; persist(); // a fresh pick clears the old "1st" tag
+  G().players.forEach((_, i) => { $('lc-pan' + i).querySelector('.lc-pname').innerHTML = pnameHTML(i); });
+  const layer = document.createElement('div'); layer.id = 'lc-fx';
+  layer.onclick = () => { if (fx && fx.done) endFx(); }; // blocks life taps while it runs; tap to dismiss after
+  document.body.appendChild(layer);
+  document.body.classList.add('lc-fx-on');
+}
+function endFx() {
+  if (!fx) return;
+  fx.timers.forEach(t => { clearTimeout(t); clearInterval(t); });
+  cancelAnimationFrame(fx.raf);
+  ['lc-fx', 'lc-arrow', 'lc-fx-hint'].forEach(id => { const el = $(id); if (el) el.remove(); });
+  document.body.classList.remove('lc-fx-on');
+  fx = null;
+  renderBoard(); // clears dice / banners / glows and shows the "1st" tag
+}
+const later = (fn, ms) => { const t = setTimeout(fn, ms); fx.timers.push(t); return t; };
+
+function announce(i) {
+  const g = G(); g.first = i; persist();
+  document.querySelectorAll('.lc-pan').forEach(p => p.classList.remove('chosen'));
+  const pan = $('lc-pan' + i);
+  pan.classList.add('chosen');
+  pan.querySelector('.lc-pname').innerHTML = pnameHTML(i);
+  const win = document.createElement('div'); win.className = 'lc-win'; win.textContent = 'GOES FIRST';
+  pan.appendChild(win);
+  fanfare();
+  fx.done = true;
+  const hint = document.createElement('div'); hint.id = 'lc-fx-hint'; hint.textContent = 'tap to play';
+  document.body.appendChild(hint);
+  later(endFx, 9000);
+}
+
+// Each seat's slice of the circle as seen from the hub. People read "the arrow points at me"
+// by direction, so a seat owns the directions closer to its panel's center than to any
+// neighbour's: slices are split halfway between neighbouring panel-center directions.
+// (Ray-casting the first panel hit was tried and is wrong here: the hub sits on panel edges,
+// so the middle panels would swallow nearly the whole circle.)
+// Returns [{ seat, ang, start, len }] clockwise from 12 o'clock; ang lies inside its slice.
+function seatSectors(cx, cy, n) {
+  const c = [...Array(n)].map((_, i) => {
+    const b = $('lc-pan' + i).parentElement.getBoundingClientRect();
+    return { seat: i, ang: (Math.atan2(b.left + b.width / 2 - cx, -(b.top + b.height / 2 - cy)) * 180 / Math.PI + 360) % 360 };
+  }).sort((a, b) => a.ang - b.ang);
+  const mid = k => { const a = c[k].ang, b = c[(k + 1) % n].ang + (k + 1 === n ? 360 : 0); return (a + b) / 2; };
+  return c.map((s, k) => {
+    const start = mid((k - 1 + n) % n) - (k === 0 ? 360 : 0);
+    return { seat: s.seat, ang: s.ang, start, len: mid(k) - start };
+  });
+}
+
+// Spin-the-bottle style: an arrow at the center of the board spins, slows down and stops
+// pointing at a player's panel. The winner is drawn first; the spin just lands on them.
+// Fair-looking sweep: the spin runs on a "virtual" dial where every seat owns an equal 360/n
+// slice. Each slice is mapped onto that seat's real slice with a smooth monotone curve, so the
+// arrow moves faster across wide slices and slower across narrow ones. Every player is lit for
+// the same share of the spin, and the lit player is always the one the arrow points toward.
+function spinArrow() {
+  startFx();
+  const g = G(), n = g.players.length, board = $('lc-game').getBoundingClientRect();
+  const cx = board.left + board.width / 2, cy = board.top + board.height / 2;
+  const sec = seatSectors(cx, cy, n);
+  const W = 360 / n;
+
+  // Knots: virtual angle k*W ↔ real start of slice k (unwrapped, periodic), with
+  // Fritsch–Butland tangents (harmonic mean of neighbouring slopes) to keep it monotone.
+  const realAt = k => { const m = ((k % n) + n) % n, wraps = Math.floor(k / n); return sec[m].start + 360 * wraps; };
+  const slope = k => sec[((k % n) + n) % n].len / W;
+  const tangent = k => { const a = slope(k - 1), b = slope(k); return 2 * a * b / (a + b); };
+  const warp = v => { // virtual angle (any real number) → real arrow angle
+    const k = Math.floor(v / W), u = (v - k * W) / W;
+    const y0 = realAt(k), y1 = realAt(k + 1), m0 = tangent(k) * W, m1 = tangent(k + 1) * W;
+    const u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * y0 + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * y1 + (u3 - u2) * m1;
+  };
+
+  const pick = rnd(n);
+  const slot = sec.findIndex(s => s.seat === pick), S = sec[slot];
+  // Stop pointing at the winner's panel center, nudged a little so it doesn't look mechanical.
+  const target = S.ang + (Math.random() * 2 - 1) * 0.3 * Math.min(S.ang - S.start, S.start + S.len - S.ang);
+  let lo = slot * W, hi = (slot + 1) * W; // warp is monotone on the slot, so bisect for the virtual angle
+  for (let it = 0; it < 40; it++) { const m = (lo + hi) / 2; if (warp(m) < target) lo = m; else hi = m; }
+  const landing = (lo + hi) / 2;
+  const total = 360 * (5 + rnd(3)) + landing;
+  const dur = 4200 + rnd(1400);
+  const len = Math.min(board.width, board.height) * 0.62;
+
+  const arrow = document.createElement('div'); arrow.id = 'lc-arrow';
+  arrow.style.cssText = `left:${cx}px;top:${cy}px;width:${len}px;height:${len}px`;
+  arrow.innerHTML = `<svg viewBox="0 0 100 100" fill="currentColor">
+    <path d="M50 3 L61 24 L54 22 L54 50 L46 50 L46 22 L39 24 Z"/>
+    <circle cx="50" cy="50" r="9"/><circle cx="50" cy="50" r="4" fill="#0f0f0f"/>
+    <path d="M47 58 L53 58 L52 72 L48 72 Z" opacity=".55"/></svg>`;
+  document.body.appendChild(arrow);
+
+  let aimed = -1;
+  const t0 = performance.now();
+  const frame = now => {
+    // (rAF's timestamp can be a hair earlier than t0 on the first frame, so clamp at 0)
+    const t = Math.min(1, Math.max(0, (now - t0) / dur)), v = total * (1 - Math.pow(1 - t, 4)); // ease-out quart
+    arrow.style.setProperty('--a', warp(v) + 'deg');
+    const i = sec[Math.floor((((v % 360) + 360) % 360) / W) % n].seat;
+    if (i !== aimed) {
+      if (aimed >= 0) $('lc-pan' + aimed).classList.remove('chosen');
+      $('lc-pan' + i).classList.add('chosen');
+      arrow.style.setProperty('--ac', g.players[i].color);
+      aimed = i; tick(700 + i * 90);
+    }
+    if (t < 1) fx.raf = requestAnimationFrame(frame);
+    else later(() => { announce(pick); later(() => { if ($('lc-arrow')) $('lc-arrow').style.opacity = '.25'; }, 1200); }, 250);
+  };
+  fx.raf = requestAnimationFrame(frame);
+}
+
+// Roll-off: everyone rolls a d20 in their own panel; highest wins, ties re-roll among themselves.
+function rollDice() {
+  startFx();
+  const g = G(), all = g.players.map((_, i) => i);
+  all.forEach(i => {
+    const ov = document.createElement('div'); ov.className = 'lc-roll';
+    ov.innerHTML = '<div class="lc-die">20</div><div class="lc-roll-note"></div>';
+    $('lc-pan' + i).appendChild(ov);
+  });
+  const roll = (contenders, round) => {
+    const vals = {};
+    all.forEach(i => {
+      const ov = $('lc-pan' + i).querySelector('.lc-roll');
+      ov.classList.toggle('lose', !contenders.includes(i));
+      ov.querySelector('.lc-roll-note').textContent = '';
+    });
+    contenders.forEach((i, k) => {
+      const die = $('lc-pan' + i).querySelector('.lc-die');
+      die.classList.remove('landed'); die.classList.add('rolling');
+      const spin = setInterval(() => { die.textContent = 1 + rnd(20); }, 70);
+      fx.timers.push(spin);
+      later(() => {
+        clearInterval(spin);
+        vals[i] = 1 + rnd(20);
+        die.textContent = vals[i];
+        die.classList.remove('rolling'); void die.offsetWidth; die.classList.add('landed');
+        tick(vals[i] === 20 ? 1400 : 500 + vals[i] * 25);
+        if (Object.keys(vals).length === contenders.length) later(() => settle(contenders, vals, round), 650);
+      }, 1000 + k * 380);
+    });
+  };
+  const settle = (contenders, vals, round) => {
+    const max = Math.max(...contenders.map(i => vals[i]));
+    const top = contenders.filter(i => vals[i] === max);
+    contenders.filter(i => vals[i] !== max).forEach(i => $('lc-pan' + i).querySelector('.lc-roll').classList.add('lose'));
+    if (top.length === 1) {
+      $('lc-pan' + top[0]).querySelector('.lc-roll-note').textContent = max === 20 ? 'natural 20!' : '';
+      announce(top[0]);
+      return;
+    }
+    top.forEach(i => { $('lc-pan' + i).querySelector('.lc-roll-note').textContent = `tie at ${max} — roll again!`; });
+    later(() => roll(top, round + 1), 1500);
+  };
+  roll(all, 1);
+}
+
+// ── Showing / hiding the board ──────────────────────────
+let wakeLock = null;
+async function wake(on) {
+  try {
+    if (on && store.opts.wake && 'wakeLock' in navigator && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && playing()) wake(true); });
+
+// Block pinch-zoom while the board is up (the deck pages keep normal zoom).
+const viewport = document.querySelector('meta[name=viewport]');
+const baseViewport = viewport.content;
+
+function showGame() {
+  if (!store.game) return;
+  $('lc-game').classList.remove('lc-hidden'); $('lc-menuBtn').classList.remove('lc-hidden');
+  document.body.classList.add('lc-playing');
+  viewport.content = baseViewport + ', maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
+  history.replaceState(null, '', location.pathname + '#life-game');
+  renderBoard(); wake(true);
+}
+function hideGame() {
+  closeCounters();
+  $('lc-game').classList.add('lc-hidden'); $('lc-menuBtn').classList.add('lc-hidden');
+  document.body.classList.remove('lc-playing');
+  viewport.content = baseViewport;
+  wake(false);
+}
+let lastOrient = isLandscape();
+addEventListener('resize', () => {
+  if (!playing()) return;
+  if (isLandscape() !== lastOrient) { lastOrient = isLandscape(); renderBoard(); } else placeMenuButton();
+});
+
+return { showSetup: renderSetup, showGame, hideGame };
+})();
+
+// Deep links: #life opens the Life tab, #life-game resumes the board (survives a reload mid-game).
+if (location.hash === '#life' || location.hash === '#life-game') {
+  const resume = location.hash === '#life-game';
+  showTab('life');
+  if (resume) LifeCounter.showGame();
+}
 </script>
 </body>
 </html>

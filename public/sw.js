@@ -1,4 +1,4 @@
-const CACHE = 'forge-v250';
+const CACHE = 'forge-v254';
 const SHELL = [
   '/',
   '/calories.html',
@@ -10,7 +10,6 @@ const SHELL = [
   '/draft.html',
   '/settings.html',
   '/commander.html',
-  '/life.html',
 ];
 
 self.addEventListener('install', e => {
@@ -37,21 +36,24 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // HTML pages: stale-while-revalidate — serve cache instantly, refresh in background
+  // HTML pages: network-first so updates show up on the very next open (the old
+  // stale-while-revalidate kept phones on outdated pages). The cached copy is only used
+  // when the server is unreachable or slower than 4s; the cache still refreshes once
+  // the network answers.
   const isHTML = url.pathname === '/' || url.pathname.endsWith('.html');
   if (isHTML) {
-    e.respondWith(
-      caches.open(CACHE).then(cache =>
-        cache.match(e.request).then(cached => {
-          const networkFetch = fetch(e.request).then(resp => {
-            cache.put(e.request, resp.clone());
-            return resp;
-          }).catch(() => null);
-          // Return cached instantly if available; otherwise wait for network
-          return cached || networkFetch;
-        })
-      )
-    );
+    e.respondWith(caches.open(CACHE).then(cache => {
+      const network = fetch(e.request, { cache: 'no-cache' }).then(resp => {
+        if (resp.ok) cache.put(e.request, resp.clone());
+        return resp;
+      });
+      const fallback = () => cache.match(e.request, { ignoreSearch: true });
+      const timeout = new Promise(res => setTimeout(res, 4000)).then(fallback);
+      return Promise.race([
+        network.catch(() => fallback().then(c => c || Response.error())),
+        timeout.then(c => c || network),
+      ]);
+    }));
     return;
   }
 
