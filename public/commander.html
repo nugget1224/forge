@@ -290,7 +290,43 @@ body.lc-fx-on #lc-menuBtn { display: none; }
 @keyframes lc-win { 0% { transform: translate(-50%, -50%) scale(.2); opacity: 0; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 @keyframes lc-fade { from { opacity: 0; } to { opacity: 1; } }
 
-#lc-menu, #lc-first { position: fixed; inset: 0; z-index: 320; background: rgba(0,0,0,.65); display: grid; place-items: center; padding: 16px; }
+/* players / commanders / record */
+.lc-view { margin-bottom: 16px; max-width: 320px; }
+.lc-view button { font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 8px 0; }
+.lc-prow .lc-cmd-in { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr; gap: 6px; }
+.lc-prow .lc-cmd-in.two { grid-template-columns: 1fr 1fr; }
+.lc-prow .lc-cmd-in input { width: 100%; font-size: 13px; padding: 8px 10px; }
+.lc-cmdr { position: absolute; top: calc(4cqh + min(9cqh, 6cqw) * 1.25); left: 0; right: 0; text-align: center; z-index: 10; pointer-events: none; font-size: min(5.5cqh, 3.6cqw); color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 20cqw; font-style: italic; }
+.lc-sync { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text3); margin: -6px 0 14px; }
+.lc-sync.warn { color: var(--amber); }
+.lc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.lc-table th { text-align: left; font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; color: var(--text3); padding: 0 6px 8px 0; }
+.lc-table td { padding: 8px 6px 8px 0; border-top: 1px solid var(--border); color: var(--text2); vertical-align: middle; }
+.lc-table td:first-child { color: var(--text); }
+.lc-table .num { text-align: right; font-family: 'DM Mono', monospace; white-space: nowrap; }
+.lc-table th.num { text-align: right; }
+.lc-bar { display: inline-block; width: 46px; height: 4px; border-radius: 2px; background: var(--surface2); vertical-align: middle; margin-left: 6px; overflow: hidden; }
+.lc-bar i { display: block; height: 100%; background: var(--purple); }
+.lc-link { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 12px; padding: 0 0 0 6px; }
+.lc-link:hover { color: var(--text); }
+.lc-rec-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.lc-rec-head .section-title { margin: 0; }
+.lc-rec-head select { font-size: 12px; padding: 5px 8px; }
+.lc-gcard { border-top: 1px solid var(--border); padding: 10px 0; }
+.lc-gcard:first-child { border-top: none; padding-top: 0; }
+.lc-gmeta { display: flex; justify-content: space-between; gap: 8px; font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text3); margin-bottom: 6px; }
+.lc-gseats { display: flex; flex-wrap: wrap; gap: 6px; }
+.lc-gseat { font-size: 12px; color: var(--text2); background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; }
+.lc-gseat.win { color: var(--text); border-color: var(--purple); background: var(--purple-dim); }
+.lc-gseat em { color: var(--text3); font-style: normal; }
+.lc-empty { font-size: 13px; color: var(--text3); }
+.lc-endlist { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.lc-endlist .lc-mi { margin: 0; border-left: 4px solid var(--c); flex-direction: column; align-items: flex-start; gap: 2px; }
+.lc-endlist .lc-mi small { margin: 0; font-family: 'DM Sans', sans-serif; font-style: italic; }
+.lc-endlist .lc-mi.on { background: var(--purple-dim); border-color: var(--purple); border-left-color: var(--c); }
+.lc-end-note { font-size: 12px; color: var(--text3); margin: -4px 0 12px; }
+
+#lc-menu, #lc-first, #lc-end { position: fixed; inset: 0; z-index: 320; background: rgba(0,0,0,.65); display: grid; place-items: center; padding: 16px; }
 .lc-sheet { width: 100%; max-width: 340px; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius-lg); padding: 16px; }
 .lc-sheet h3 { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 22px; margin-bottom: 12px; }
 .lc-mi { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 8px; font-size: 14px; font-family: 'DM Sans', sans-serif; text-decoration: none; color: var(--text); cursor: pointer; }
@@ -524,6 +560,16 @@ body.lc-fx-on #lc-menuBtn { display: none; }
 
   <!-- LIFE COUNTER TAB -->
   <div id="page-life" style="display:none;">
+    <div class="lc-seg lc-view" id="lc-view">
+      <button data-view="play" class="on">New game</button>
+      <button data-view="record">Record</button>
+    </div>
+    <datalist id="lc-dl-players"></datalist>
+    <datalist id="lc-dl-cmdrs"></datalist>
+
+    <div id="lc-record" class="lc-hidden"></div>
+
+    <div id="lc-play">
     <button id="lc-resume" class="btn btn-accent lc-big lc-hidden">Resume game</button>
 
     <div class="section">
@@ -537,7 +583,7 @@ body.lc-fx-on #lc-menuBtn { display: none; }
     </div>
 
     <div class="section">
-      <div class="lc-label">Names &amp; colors</div>
+      <div class="lc-label">Players, commanders &amp; colors</div>
       <div id="lc-rows"></div>
     </div>
 
@@ -549,6 +595,7 @@ body.lc-fx-on #lc-menuBtn { display: none; }
     </div>
 
     <button id="lc-start" class="btn btn-accent lc-big">Start game</button>
+    </div>
   </div>
 </main>
 
@@ -563,11 +610,15 @@ body.lc-fx-on #lc-menuBtn { display: none; }
     <button class="lc-mi" id="lc-mUndo">↶ Undo <small id="lc-undoCount"></small></button>
     <button class="lc-mi" id="lc-mFirst">🎲 Who goes first?</button>
     <button class="lc-mi" id="lc-mLayout">⟲ Change seating layout <small id="lc-layoutName"></small></button>
+    <button class="lc-mi" id="lc-mEnd">🏁 End game &amp; log result <small id="lc-loggedTag"></small></button>
     <button class="lc-mi" id="lc-mRestart">↻ Restart (same players)</button>
     <button class="lc-mi" id="lc-mSetup">⚙ New game / setup</button>
     <button class="lc-mi" id="lc-mDecks">← Back to decks</button>
     <button class="lc-mi" id="lc-mClose" style="justify-content:center;margin-bottom:0">Close</button>
   </div>
+</div>
+<div id="lc-end" class="lc-hidden">
+  <div class="lc-sheet" id="lc-endSheet"></div>
 </div>
 <div id="lc-first" class="lc-hidden">
   <div class="lc-sheet">
@@ -1769,7 +1820,7 @@ function loadStore() {
   s.setup = s.setup || { count: 4, life: 40, players: [] };
   s.opts = Object.assign({ cmdLife: true, wake: true, sound: true }, s.opts);
   for (let i = 0; i < 6; i++) {
-    s.setup.players[i] = Object.assign({ name: 'Player ' + (i + 1), color: COLORS[i], partner: false }, s.setup.players[i]);
+    s.setup.players[i] = Object.assign({ name: 'Player ' + (i + 1), color: COLORS[i], partner: false, commander: '', commander2: '' }, s.setup.players[i]);
   }
   s.history = s.history || [];
   return s;
@@ -1787,10 +1838,15 @@ function renderSetup() {
   const used = su.players.slice(0, su.count).map(p => p.color);
   $('lc-rows').innerHTML = su.players.slice(0, su.count).map((p, i) => `
     <div class="lc-prow" data-i="${i}">
-      <input type="text" value="${esc(p.name)}" maxlength="18" data-f="name" placeholder="Player ${i + 1}">
+      <input type="text" value="${esc(p.name)}" maxlength="18" data-f="name" placeholder="Player ${i + 1}" list="lc-dl-players" autocomplete="off">
       <label class="lc-check"><input type="checkbox" data-f="partner" ${p.partner ? 'checked' : ''}> Partner</label>
+      <div class="lc-cmd-in ${p.partner ? 'two' : ''}">
+        <input type="text" value="${esc(p.commander)}" data-f="commander" placeholder="Commander" list="lc-dl-cmdrs" autocomplete="off">
+        ${p.partner ? `<input type="text" value="${esc(p.commander2)}" data-f="commander2" placeholder="Partner commander" list="lc-dl-cmdrs" autocomplete="off">` : ''}
+      </div>
       <div class="lc-swatches">${COLORS.map(c => `<button class="lc-sw ${c === p.color ? 'on' : used.includes(c) ? 'taken' : ''}" style="--c:${c}" data-c="${c}" aria-label="color"></button>`).join('')}</div>
     </div>`).join('');
+  fillPlayerList(); fillCommanderList(); // refreshed again on focus (decks may still be loading here)
   $('lc-optCmdLife').checked = store.opts.cmdLife;
   $('lc-optWake').checked = store.opts.wake;
   $('lc-optSound').checked = store.opts.sound;
@@ -1802,11 +1858,16 @@ $('lc-lifeSeg').onclick = e => { const l = +e.target.dataset.l; if (l) { store.s
 $('lc-lifeSeg').oninput = e => { const v = parseInt(e.target.value); if (v > 0) { store.setup.life = Math.min(v, 999); persist(); $('lc-lifeSeg').querySelectorAll('button').forEach(b => b.classList.remove('on')); } };
 $('lc-rows').oninput = e => {
   const row = e.target.closest('.lc-prow'); if (!row) return;
-  const p = store.setup.players[+row.dataset.i];
-  if (e.target.dataset.f === 'name') p.name = e.target.value;
-  if (e.target.dataset.f === 'partner') p.partner = e.target.checked;
+  const p = store.setup.players[+row.dataset.i], f = e.target.dataset.f;
+  if (f === 'name' || f === 'commander' || f === 'commander2') p[f] = e.target.value;
+  if (f === 'commander' || f === 'commander2') suggestCommanders(e.target.value);
   persist();
+  if (f === 'partner') { p.partner = e.target.checked; persist(); renderSetup(); }
 };
+$('lc-rows').addEventListener('focusin', e => {
+  if (e.target.dataset.f === 'name') fillPlayerList();
+  if (e.target.dataset.f === 'commander' || e.target.dataset.f === 'commander2') fillCommanderList();
+});
 $('lc-rows').onclick = e => {
   const c = e.target.dataset.c; if (!c) return;
   const i = +e.target.closest('.lc-prow').dataset.i, ps = store.setup.players;
@@ -1827,8 +1888,10 @@ function newGame() {
   const su = store.setup;
   store.game = {
     startLife: su.life, layout: store.game ? store.game.layout || 0 : 0,
+    startedAt: Date.now(), outAt: {}, loggedId: null, promptedFor: null,
     players: su.players.slice(0, su.count).map((p, i) => ({
       name: (p.name || '').trim() || 'Player ' + (i + 1), color: p.color, partner: p.partner,
+      commander: (p.commander || '').trim(), commander2: p.partner ? (p.commander2 || '').trim() : '',
       life: su.life, poison: 0, xp: 0, cmd: {},
     })),
   };
@@ -1915,6 +1978,7 @@ function renderBoard() {
     return `<div class="lc-cell" style="grid-area:${'abcdef'[i]}">
       <div class="lc-pan ${side ? 'side' : ''}" id="lc-pan${i}" style="--c:${p.color};--r:${r}deg">
         <div class="lc-pname">${pnameHTML(i)}</div>
+        ${cmdrLabel(p) ? `<div class="lc-cmdr">${esc(cmdrLabel(p))}</div>` : ''}
         <div class="lc-tap minus" data-p="${i}" data-d="-1"></div>
         <div class="lc-tap plus" data-p="${i}" data-d="1"></div>
         <div class="lc-hint m">−</div><div class="lc-hint p">+</div>
@@ -1958,6 +2022,7 @@ function updatePanel(i) {
   const why = deathReason(p);
   pan.classList.toggle('dead', !!why);
   pan.querySelector('.lc-why').textContent = why ? '☠ ' + why : '';
+  trackElimination(i, why);
 
   const [cp, cx, cc] = pan.querySelectorAll('.lc-chip');
   cp.querySelector('span').textContent = p.poison;
@@ -2060,7 +2125,11 @@ board.addEventListener('click', e => {
 
 // ── Menu ────────────────────────────────────────────────
 const closeMenu = () => $('lc-menu').classList.add('lc-hidden');
-$('lc-menuBtn').onclick = () => { closeCounters(); renderBoard(); $('lc-menu').classList.remove('lc-hidden'); $('lc-mUndo').disabled = !store.history.length; };
+$('lc-menuBtn').onclick = () => {
+  closeCounters(); renderBoard(); $('lc-menu').classList.remove('lc-hidden'); $('lc-mUndo').disabled = !store.history.length;
+  $('lc-loggedTag').textContent = G().loggedId ? 'logged ✓' : '';
+};
+$('lc-mEnd').onclick = () => { closeMenu(); openEndSheet(null); };
 $('lc-menu').onclick = e => { if (e.target.id === 'lc-menu' || e.target.id === 'lc-mClose') closeMenu(); };
 $('lc-mUndo').onclick = () => { undo(); $('lc-mUndo').disabled = !store.history.length; };
 $('lc-mLayout').onclick = () => {
@@ -2072,6 +2141,7 @@ $('lc-mRestart').onclick = () => {
   const g = G(); snapshot('restart'); lastKey = '';
   g.players.forEach(p => { p.life = g.startLife; p.poison = 0; p.xp = 0; p.cmd = {}; });
   delete g.first;
+  Object.assign(g, { startedAt: Date.now(), outAt: {}, loggedId: null, promptedFor: null }); // a restart is a new game for the record
   persist(); closeMenu(); renderBoard(); openFirstChooser();
 };
 $('lc-mSetup').onclick = () => { closeMenu(); hideGame(); showTab('life'); };
@@ -2295,6 +2365,8 @@ function showGame() {
 }
 function hideGame() {
   closeCounters();
+  if (fx) endFx();
+  ['lc-end', 'lc-first', 'lc-menu'].forEach(id => $(id).classList.add('lc-hidden')); // no board sheets over the setup page
   $('lc-game').classList.add('lc-hidden'); $('lc-menuBtn').classList.add('lc-hidden');
   document.body.classList.remove('lc-playing');
   viewport.content = baseViewport;
@@ -2306,7 +2378,270 @@ addEventListener('resize', () => {
   if (isLandscape() !== lastOrient) { lastOrient = isLandscape(); renderBoard(); } else placeMenuButton();
 });
 
-return { showSetup: renderSetup, showGame, hideGame };
+// ── Game record: players roster + logged games ──────────
+// Kept on this device first (forge_cmd_record_v1), then merged with the server's
+// /api/commander-games, which merges per record — a game logged offline at the table syncs
+// later, and a device with an old copy can't erase games it never saw.
+const REC_KEY = 'forge_cmd_record_v1';
+let rec = loadRec(), recSync = { state: 'idle' }, recVer = 0, syncing = null;
+function loadRec() {
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem(REC_KEY)); } catch (e) {}
+  return Object.assign({ players: [], games: [], deleted: [], dirty: false }, r);
+}
+function saveRec() { try { localStorage.setItem(REC_KEY, JSON.stringify(rec)); } catch (e) {} }
+function recChanged() { recVer++; rec.dirty = true; saveRec(); syncRec(); }
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const livePlayers = () => rec.players.filter(p => !rec.deleted.includes(p.id));
+const liveGames = () => rec.games.filter(g => !rec.deleted.includes(g.id));
+function mergeRec(a, b) { // same rules as the server: newest `updated` wins, deleted ids stay deleted
+  const deleted = [...new Set([...(a.deleted || []), ...(b.deleted || [])])], del = new Set(deleted);
+  const pick = key => {
+    const m = new Map();
+    for (const r of [...(a[key] || []), ...(b[key] || [])]) {
+      if (!r || !r.id || del.has(r.id)) continue;
+      const o = m.get(r.id);
+      if (!o || (r.updated || 0) >= (o.updated || 0)) m.set(r.id, r);
+    }
+    return [...m.values()];
+  };
+  return { players: pick('players'), games: pick('games'), deleted };
+}
+function syncRec() {
+  if (syncing) { syncing.again = true; return syncing; }
+  const ver = recVer;
+  syncing = (async () => {
+    try {
+      const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 6000);
+      const r = await fetch('/api/commander-games', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
+        body: JSON.stringify({ players: rec.players, games: rec.games, deleted: rec.deleted }),
+      });
+      clearTimeout(t);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const server = await r.json();
+      rec = Object.assign(mergeRec(server, rec), { dirty: recVer !== ver }); // anything logged mid-flight stays dirty
+      recSync = { state: 'ok' };
+    } catch (e) {
+      rec.dirty = true; recSync = { state: 'offline' };
+    }
+    saveRec();
+    const again = syncing.again; syncing = null;
+    renderRecordIfOpen();
+    if (again && recSync.state === 'ok') syncRec();
+  })();
+  return syncing;
+}
+addEventListener('online', () => { if (rec.dirty) syncRec(); });
+
+function playerByName(name) { const k = name.trim().toLowerCase(); return livePlayers().find(p => p.name.toLowerCase() === k); }
+function ensurePlayer(name) {
+  let p = playerByName(name);
+  if (!p) { p = { id: uid(), name: name.trim(), updated: Date.now() }; rec.players.push(p); }
+  return p;
+}
+const playerName = (id, fallback) => (rec.players.find(p => p.id === id) || {}).name || fallback;
+const cmdrLabel = p => [p.commander, p.commander2].filter(Boolean).join(' + ');
+
+// Suggestions: saved players; commanders from your decks, past games, then Scryfall as you type.
+function fillPlayerList() { $('lc-dl-players').innerHTML = livePlayers().map(p => `<option value="${esc(p.name)}">`).join(''); }
+function myDecks() { try { return (typeof state !== 'undefined' && state && state.commanderDecks) || []; } catch (e) { return []; } }
+let baseCmdrs = [];
+function fillCommanderList() {
+  const seen = new Set(), out = [];
+  const add = (v, label) => { if (v && !seen.has(v.toLowerCase())) { seen.add(v.toLowerCase()); out.push({ v, label }); } };
+  myDecks().forEach(d => add(d.commander, 'Your deck: ' + d.name));
+  liveGames().forEach(g => g.seats.forEach(s => (s.commanders || []).forEach(c => add(c, 'Played before'))));
+  baseCmdrs = out; renderCmdrList([]);
+}
+function renderCmdrList(extra) {
+  const seen = new Set(baseCmdrs.map(x => x.v.toLowerCase()));
+  const all = [...baseCmdrs, ...extra.filter(n => !seen.has(n.toLowerCase())).map(v => ({ v, label: '' }))];
+  $('lc-dl-cmdrs').innerHTML = all.map(x => `<option value="${esc(x.v)}"${x.label ? ` label="${esc(x.label)}"` : ''}>`).join('');
+}
+let sfTimer = 0, sfSeq = 0;
+function suggestCommanders(q) {
+  clearTimeout(sfTimer);
+  if (!q || q.trim().length < 2) return;
+  const seq = ++sfSeq;
+  sfTimer = setTimeout(async () => {
+    try {
+      const r = await fetch('https://api.scryfall.com/cards/autocomplete?q=' + encodeURIComponent(q.trim()));
+      const d = await r.json();
+      if (seq === sfSeq) renderCmdrList((d.data || []).slice(0, 12));
+    } catch (e) {}
+  }, 250);
+}
+
+// Finishing order: remember when each player was knocked out (undo brings them back).
+function trackElimination(i, why) {
+  const g = G(); if (!g) return;
+  if (!g.outAt) g.outAt = {};
+  if (why && !g.outAt[i]) { g.outAt[i] = Date.now(); persist(); scheduleWinCheck(); }
+  else if (!why && g.outAt[i]) { delete g.outAt[i]; persist(); }
+}
+// When only one player is left, offer to log the win (once per survivor; the menu always works).
+let winTimer = 0;
+function scheduleWinCheck() {
+  clearTimeout(winTimer);
+  winTimer = setTimeout(() => {
+    const g = G();
+    if (!g || !playing() || g.loggedId || fx || g.players.length < 2) return;
+    const alive = g.players.map((_, i) => i).filter(i => !deathReason(g.players[i]));
+    if (alive.length === 1 && g.promptedFor !== alive[0] && $('lc-end').classList.contains('lc-hidden')) {
+      g.promptedFor = alive[0]; persist(); openEndSheet(alive[0]);
+    }
+  }, 1200);
+}
+
+let endSel = null; // seat index, 'draw', or null
+function openEndSheet(suggested) {
+  closeCounters();
+  const g = G(), existing = g.loggedId ? liveGames().find(x => x.id === g.loggedId) : null;
+  endSel = suggested != null ? suggested : existing ? (existing.winner == null ? 'draw' : existing.winner) : null;
+  const title = suggested != null ? `🏆 ${esc(g.players[suggested].name)} wins!` : existing ? 'Change logged result' : 'End game';
+  $('lc-endSheet').innerHTML = `<h3>${title}</h3>
+    <div class="lc-end-note">${suggested != null ? 'Everyone else is out. Log this game to the record?' : 'Who won? Concessions and alternate wins count too.'}</div>
+    <div class="lc-endlist">${g.players.map((p, i) => `<button class="lc-mi ${endSel === i ? 'on' : ''}" style="--c:${p.color}" data-win="${i}">${esc(p.name)}${cmdrLabel(p) ? `<small>${esc(cmdrLabel(p))}</small>` : ''}</button>`).join('')}</div>
+    <button class="lc-mi ${endSel === 'draw' ? 'on' : ''}" data-win="draw">🤝 Draw / no winner</button>
+    <button class="btn btn-accent lc-big" id="lc-endLog" style="margin:4px 0 8px" ${endSel == null ? 'disabled' : ''}>${existing ? 'Update record' : 'Log game'}</button>
+    <button class="lc-mi" data-end-close style="justify-content:center;margin-bottom:0">${suggested != null ? 'Not yet — keep playing' : 'Cancel'}</button>`;
+  $('lc-end').classList.remove('lc-hidden');
+}
+function recordLine(pid) {
+  if (!pid) return '';
+  const r = stats(liveGames(), s => s.playerId === pid ? pid : null)[0];
+  return r ? `${esc(playerName(pid, ''))} is now ${r.wins}–${r.games - r.wins} overall (${pct(r)}%).` : '';
+}
+function logGame(sel) {
+  const g = G(), now = Date.now(), out = g.outAt || {};
+  const seats = g.players.map((p, i) => {
+    const deck = myDecks().find(d => d.commander && p.commander && d.commander.toLowerCase() === p.commander.toLowerCase());
+    return {
+      playerId: ensurePlayer(p.name).id, name: p.name, color: p.color,
+      commanders: [p.commander, p.commander2].filter(Boolean), deckId: deck ? deck.id : null,
+      life: p.life, poison: p.poison, xp: p.xp, out: out[i] ? deathReason(p) || 'conceded' : null,
+    };
+  });
+  // finishing order: winner, then whoever lasted longest (still alive counts as longest)
+  const lasted = i => i === sel ? Infinity : (out[i] || now + 1);
+  const order = g.players.map((_, i) => i).sort((a, b) => lasted(b) - lasted(a) || 0);
+  const existing = g.loggedId ? rec.games.find(x => x.id === g.loggedId) : null;
+  const game = Object.assign(existing || { id: uid(), endedAt: now }, {
+    startedAt: g.startedAt || now, startLife: g.startLife, seats,
+    winner: sel === 'draw' ? null : sel, first: g.first ?? null, order, updated: now,
+  });
+  if (!existing) rec.games.push(game);
+  g.loggedId = game.id; persist(); recChanged();
+  $('lc-endSheet').innerHTML = `<h3>${sel === 'draw' ? '🤝 Draw logged' : `🏆 ${esc(g.players[sel].name)} — logged`}</h3>
+    <div class="lc-end-note">${sel === 'draw' ? '' : recordLine(seats[sel].playerId)}</div>
+    <button class="btn btn-accent lc-big" id="lc-endAgain" style="margin:4px 0 8px">New game, same pod</button>
+    <button class="lc-mi" id="lc-endSetup">⚙ Change players / commanders</button>
+    <button class="lc-mi" data-end-close style="justify-content:center;margin-bottom:0">Back to the board</button>`;
+}
+$('lc-end').onclick = e => {
+  const w = e.target.closest('[data-win]');
+  if (w) {
+    endSel = w.dataset.win === 'draw' ? 'draw' : +w.dataset.win;
+    $('lc-endSheet').querySelectorAll('[data-win]').forEach(b => b.classList.toggle('on', b === w));
+    $('lc-endLog').disabled = false; return;
+  }
+  const hide = () => $('lc-end').classList.add('lc-hidden');
+  if (e.target.id === 'lc-endLog' && endSel != null) return logGame(endSel);
+  if (e.target.id === 'lc-endAgain') { hide(); newGame(); showGame(); openFirstChooser(); return; }
+  if (e.target.id === 'lc-endSetup') { hide(); hideGame(); showTab('life'); return; }
+  if (e.target.id === 'lc-end' || e.target.closest('[data-end-close]')) hide();
+};
+
+// ── Record view ─────────────────────────────────────────
+let view = 'play', recFilter = '', showAllGames = false;
+$('lc-view').onclick = e => {
+  const v = e.target.dataset.view; if (!v) return;
+  view = v; applyView(); if (v === 'record') syncRec();
+};
+function applyView() {
+  $('lc-view').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+  $('lc-play').classList.toggle('lc-hidden', view !== 'play');
+  $('lc-record').classList.toggle('lc-hidden', view !== 'record');
+  if (view === 'record') renderRecord();
+}
+function renderRecordIfOpen() { if (view === 'record' && $('page-life').style.display !== 'none') renderRecord(); }
+// Tally wins/games per key; keyFn(seat) returns the key or null to skip the seat.
+function stats(games, keyFn) {
+  const m = new Map();
+  games.forEach(g => g.seats.forEach((s, i) => {
+    const k = keyFn(s); if (!k) return;
+    const r = m.get(k) || { key: k, games: 0, wins: 0, pilots: new Set() };
+    r.games++; if (g.winner === i) r.wins++; r.pilots.add(s.playerId);
+    m.set(k, r);
+  }));
+  return [...m.values()].sort((a, b) => b.wins - a.wins || pct(b) - pct(a) || b.games - a.games);
+}
+const pct = r => r.games ? Math.round(100 * r.wins / r.games) : 0;
+const fmtWhen = ts => new Date(ts).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+function renderRecord() {
+  const games = liveGames().sort((a, b) => b.endedAt - a.endedAt);
+  const sync = rec.dirty && recSync.state !== 'idle'
+    ? `<div class="lc-sync warn">⚠ Saved on this device only — it will sync when the server can be reached.</div>`
+    : recSync.state === 'ok' ? `<div class="lc-sync">Synced · ${games.length} game${games.length === 1 ? '' : 's'} logged</div>` : `<div class="lc-sync">Syncing…</div>`;
+  if (!games.length) {
+    $('lc-record').innerHTML = sync + `<div class="section"><div class="lc-empty">No games logged yet. Finish a game and log it from the board: you'll be asked when one player is left, or use <b>🏁 End game &amp; log result</b> in the game menu.</div></div>`;
+    return;
+  }
+  const players = stats(games, s => s.playerId);
+  if (recFilter && !players.some(r => r.key === recFilter)) recFilter = '';
+  const cmdrs = stats(games, s => (!recFilter || s.playerId === recFilter) && s.commanders && s.commanders.length ? s.commanders.join(' + ') : null);
+  const wl = r => `<td class="num">${r.wins}–${r.games - r.wins}</td><td class="num">${pct(r)}%<span class="lc-bar"><i style="width:${pct(r)}%"></i></span></td>`;
+  const list = showAllGames ? games : games.slice(0, 15);
+  $('lc-record').innerHTML = sync + `
+    <div class="section">
+      <div class="lc-rec-head"><div class="section-title">Players</div></div>
+      <table class="lc-table"><tr><th>Player</th><th class="num">W–L</th><th class="num">Win %</th></tr>
+        ${players.map(r => `<tr><td>${esc(playerName(r.key, '?'))}<button class="lc-link" data-rename="${r.key}" title="Rename">✎</button></td>${wl(r)}</tr>`).join('')}
+      </table>
+    </div>
+    <div class="section">
+      <div class="lc-rec-head"><div class="section-title">Commanders</div>
+        <select id="lc-recFilter"><option value="">All players</option>${players.map(r => `<option value="${r.key}" ${r.key === recFilter ? 'selected' : ''}>${esc(playerName(r.key, '?'))}</option>`).join('')}</select>
+      </div>
+      ${cmdrs.length ? `<table class="lc-table"><tr><th>Commander</th><th class="num">W–L</th><th class="num">Win %</th></tr>
+        ${cmdrs.map(r => `<tr><td>${esc(r.key)}${recFilter ? '' : `<div style="font-size:11px;color:var(--text3)">${[...r.pilots].map(id => esc(playerName(id, '?'))).join(', ')}</div>`}</td>${wl(r)}</tr>`).join('')}
+      </table>` : `<div class="lc-empty">No commanders recorded${recFilter ? ' for this player' : ''} yet — fill in the Commander field when you set up a game.</div>`}
+    </div>
+    <div class="section">
+      <div class="lc-rec-head"><div class="section-title">Games</div><span class="lc-sync" style="margin:0">${games.length} total</span></div>
+      ${list.map(g => {
+        const dur = g.endedAt && g.startedAt ? Math.max(1, Math.round((g.endedAt - g.startedAt) / 60000)) : null;
+        return `<div class="lc-gcard">
+          <div class="lc-gmeta"><span>${fmtWhen(g.endedAt)}${dur ? ` · ${dur} min` : ''}${g.winner == null ? ' · draw' : ''}</span><button class="lc-link" data-del="${g.id}">Delete</button></div>
+          <div class="lc-gseats">${(g.order || g.seats.map((_, i) => i)).map(i => { const s = g.seats[i]; return `<span class="lc-gseat ${g.winner === i ? 'win' : ''}">${g.winner === i ? '🏆 ' : ''}${esc(playerName(s.playerId, s.name))}${s.commanders && s.commanders.length ? ` <em>${esc(s.commanders.join(' + '))}</em>` : ''}${g.first === i ? ' <em>· 1st</em>' : ''}</span>`; }).join('')}</div>
+        </div>`;
+      }).join('')}
+      ${games.length > list.length ? `<button class="lc-link" id="lc-allGames" style="padding:8px 0 0">Show all ${games.length} games</button>` : ''}
+    </div>`;
+}
+$('lc-record').addEventListener('change', e => { if (e.target.id === 'lc-recFilter') { recFilter = e.target.value; renderRecord(); } });
+$('lc-record').addEventListener('click', e => {
+  const rn = e.target.closest('[data-rename]'), del = e.target.closest('[data-del]');
+  if (e.target.id === 'lc-allGames') { showAllGames = true; renderRecord(); return; }
+  if (rn) {
+    const p = rec.players.find(x => x.id === rn.dataset.rename); if (!p) return;
+    const name = (prompt('Rename player (updates every game they played):', p.name) || '').trim();
+    if (!name || name === p.name) return;
+    const clash = playerByName(name);
+    if (clash && clash.id !== p.id) { alert(`There's already a player called ${clash.name}.`); return; }
+    p.name = name; p.updated = Date.now(); recChanged(); renderRecord();
+  }
+  if (del) {
+    const g = rec.games.find(x => x.id === del.dataset.del); if (!g) return;
+    if (!confirm(`Delete the game from ${fmtWhen(g.endedAt)}? It will be removed from the record on every device.`)) return;
+    rec.deleted.push(g.id);
+    if (G() && G().loggedId === g.id) { G().loggedId = null; persist(); }
+    recChanged(); renderRecord();
+  }
+});
+
+return { showSetup: () => { renderSetup(); applyView(); syncRec(); }, showGame, hideGame };
 })();
 
 // Deep links: #life opens the Life tab, #life-game resumes the board (survives a reload mid-game).
