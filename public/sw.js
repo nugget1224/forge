@@ -1,4 +1,4 @@
-const CACHE = 'forge-v248';
+const CACHE = 'forge-v249';
 const SHELL = [
   '/',
   '/calories.html',
@@ -10,6 +10,7 @@ const SHELL = [
   '/draft.html',
   '/settings.html',
   '/commander.html',
+  '/life.html',
 ];
 
 self.addEventListener('install', e => {

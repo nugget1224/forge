@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Forge — Life Counter</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon.svg">
+<meta name="theme-color" content="#0f0f0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Forge">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js');navigator.serviceWorker.addEventListener('controllerchange',()=>window.location.reload());}</script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #181818;
+    --surface2: #222222;
+    --border: #2a2a2a;
+    --border2: #333;
+    --text: #f0ede8;
+    --text2: #888;
+    --text3: #555;
+    --accent: #c8f56a;
+    --accent2: #a8d94e;
+    --accent-dim: #1e2e0a;
+    --red: #ff6b6b;
+    --radius: 10px;
+    --radius-lg: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; overscroll-behavior: none; }
+  button { font-family: inherit; color: inherit; cursor: pointer; }
+  .hidden { display: none !important; }
+
+  /* ── Setup ─────────────────────────────────────────── */
+  #setup { max-width: 560px; margin: 0 auto; padding: 28px 16px 48px; }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+  .wordmark { font-family: 'Instrument Serif', serif; font-size: 30px; }
+  .sub { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .home { color: var(--text2); text-decoration: none; font-family: 'DM Mono', monospace; font-size: 12px; border: 1px solid var(--border2); border-radius: 8px; padding: 6px 10px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; margin-bottom: 14px; }
+  .label { font-family: 'DM Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); margin-bottom: 10px; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg button { flex: 1; min-width: 48px; padding: 10px 0; background: var(--surface2); border: 1px solid var(--border2); border-radius: 8px; font-size: 15px; font-family: 'DM Mono', monospace; color: var(--text2); }
+  .seg button.on { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+  .seg input { flex: 1; min-width: 70px; padding: 10px; background: var(--surface2); border: 1px solid var(--border2); border-radius: 8px; color: var(--text); font-family: 'DM Mono', monospace; font-size: 15px; text-align: center; }
+  .prow { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; padding: 12px 0; border-top: 1px solid var(--border); }
+  .prow:first-of-type { border-top: none; padding-top: 0; }
+  .prow input[type=text] { width: 100%; padding: 9px 10px; background: var(--surface2); border: 1px solid var(--border2); border-radius: 8px; color: var(--text); font-size: 14px; }
+  .partner { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); white-space: nowrap; }
+  .partner input { accent-color: var(--accent); width: 16px; height: 16px; }
+  .swatches { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; background: var(--c); opacity: 0.85; }
+  .sw.on { border-color: var(--text); opacity: 1; box-shadow: 0 0 0 2px var(--bg) inset; }
+  .sw.taken { opacity: 0.2; }
+  .opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13px; color: var(--text2); }
+  .opt input { accent-color: var(--accent); width: 18px; height: 18px; }
+  .bigbtn { width: 100%; padding: 14px; border-radius: var(--radius); border: none; font-size: 15px; font-weight: 500; margin-top: 6px; }
+  .bigbtn.primary { background: var(--accent); color: #111; }
+  .bigbtn.ghost { background: var(--surface2); border: 1px solid var(--border2); color: var(--text); }
+
+  /* ── Game board ────────────────────────────────────── */
+  #game { position: fixed; inset: 0; display: grid; gap: 4px; padding: 4px; padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left)); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  .cell { position: relative; container-type: size; overflow: hidden; border-radius: 14px; min-width: 0; min-height: 0; }
+  .pan { position: absolute; left: 50%; top: 50%; width: 100cqw; height: 100cqh; transform: translate(-50%, -50%) rotate(var(--r)); container-type: size; border-radius: 14px; overflow: hidden;
+         background: color-mix(in srgb, var(--c) 16%, #121212); border: 1px solid color-mix(in srgb, var(--c) 35%, #1a1a1a); transition: filter .3s, box-shadow .3s; }
+  .pan.side { width: 100cqh; height: 100cqw; }
+  .pan.dead { filter: grayscale(.85) brightness(.55); }
+  .pan.chosen { box-shadow: 0 0 0 3px var(--c) inset, 0 0 30px color-mix(in srgb, var(--c) 60%, transparent) inset; }
+  .tap { position: absolute; top: 0; bottom: 0; width: 50%; z-index: 1; }
+  .tap.minus { left: 0; } .tap.plus { right: 0; }
+  .tap:active { background: rgba(255,255,255,.04); }
+  .hint { position: absolute; top: 50%; transform: translateY(-50%); font-family: 'DM Mono', monospace; font-size: min(14cqh, 9cqw); color: color-mix(in srgb, var(--c) 45%, transparent); pointer-events: none; z-index: 2; }
+  .hint.m { left: 7cqw; } .hint.p { right: 7cqw; }
+  .pname { position: absolute; top: 4cqh; left: 0; right: 0; text-align: center; z-index: 3; pointer-events: none; font-size: min(9cqh, 6cqw); color: var(--c); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 22cqw; }
+  .life { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-56%); text-align: center; pointer-events: none; z-index: 2; font-family: 'DM Mono', monospace; font-weight: 500; font-size: min(42cqh, 30cqw); line-height: 1; letter-spacing: -0.04em; }
+  .delta { position: absolute; left: 50%; top: 50%; transform: translate(calc(min(19cqh, 14cqw)), -170%); font-family: 'DM Mono', monospace; font-size: min(10cqh, 7cqw); pointer-events: none; z-index: 2; opacity: 0; transition: opacity .25s; }
+  .delta.show { opacity: 1; }
+  .delta.neg { color: var(--red); } .delta.pos { color: var(--accent); }
+  .dead-why { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(calc(min(21cqh, 15cqw) - 30%)); text-align: center; font-family: 'DM Mono', monospace; font-size: min(7cqh, 4.5cqw); color: var(--red); pointer-events: none; z-index: 2; letter-spacing: .06em; text-transform: uppercase; }
+  .chips { position: absolute; left: 0; right: 0; bottom: 4cqh; display: flex; justify-content: center; gap: 2cqw; z-index: 3; padding: 0 3cqw; }
+  .chip { display: inline-flex; align-items: center; gap: 1.2cqw; border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.35); border-radius: 999px; padding: min(2.2cqh,1.6cqw) min(4cqh,3cqw); font-family: 'DM Mono', monospace; font-size: min(7.5cqh, 5cqw); color: var(--text2); white-space: nowrap; }
+  .chip.hot { color: var(--text); border-color: color-mix(in srgb, var(--c) 60%, transparent); }
+  .chip.lethal { color: var(--red); border-color: var(--red); }
+  .chip svg { width: 1.1em; height: 1.1em; }
+  .dots { display: inline-flex; gap: .4em; align-items: center; }
+  .dot { display: inline-flex; align-items: center; gap: .2em; }
+  .dot i { width: .55em; height: .55em; border-radius: 50%; background: var(--dc); display: inline-block; }
+
+  /* in-panel counters sheet */
+  .ov { position: absolute; inset: 0; z-index: 10; background: color-mix(in srgb, var(--c) 10%, #0d0d0d); display: flex; flex-direction: column; font-size: min(6.5cqh, 4.2cqw); }
+  .ov-head { display: flex; align-items: center; justify-content: space-between; padding: 2.5cqh 4cqw 1.5cqh; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .ov-title { color: var(--c); font-weight: 500; }
+  .ov-x { background: var(--surface2); border: 1px solid var(--border2); border-radius: 8px; padding: .25em .9em; font-size: 1em; }
+  .ov-body { flex: 1; overflow-y: auto; padding: 1cqh 4cqw 2cqh; display: grid; grid-template-columns: 1fr 1fr; gap: 0 5cqw; align-content: start; }
+  .ov-sec { grid-column: 1 / -1; font-family: 'DM Mono', monospace; font-size: .72em; letter-spacing: .08em; text-transform: uppercase; color: var(--text3); padding: 1.6cqh 0 .4cqh; }
+  .ctr { display: flex; align-items: center; justify-content: space-between; gap: .4em; padding: .45em 0; border-bottom: 1px solid rgba(255,255,255,.05); min-width: 0; }
+  .ctr-name { display: flex; align-items: center; gap: .45em; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text2); }
+  .ctr-name i { flex-shrink: 0; width: .65em; height: .65em; border-radius: 50%; background: var(--dc); }
+  .ctr-name span { overflow: hidden; text-overflow: ellipsis; }
+  .step { display: flex; align-items: center; gap: .35em; flex-shrink: 0; }
+  .step button { width: 1.9em; height: 1.9em; border-radius: 8px; border: 1px solid var(--border2); background: var(--surface2); font-size: 1em; line-height: 1; }
+  .step button:active { background: var(--border2); }
+  .step b { min-width: 1.6em; text-align: center; font-family: 'DM Mono', monospace; font-weight: 500; }
+  .step b.lethal { color: var(--red); }
+  .pair { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 5cqw; }
+  .ctr-name svg { width: 1em; height: 1em; flex-shrink: 0; }
+  @container (max-width: 440px) {
+    .ov-body { grid-template-columns: 1fr; }
+    .ov { font-size: min(7cqh, 4.6cqw); }
+    .pair .ctr-name span { display: none; }
+    .ov-sec { padding-top: 1cqh; }
+  }
+  body.sheet-open #menuBtn { opacity: .15; pointer-events: none; }
+
+  /* center menu button */
+  #menuBtn { position: fixed; z-index: 20; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--border2); background: #0f0f0f; display: grid; place-items: center; box-shadow: 0 0 0 5px var(--bg); transform: translate(-50%, -50%); }
+  #menuBtn svg { width: 20px; height: 20px; stroke: var(--text2); }
+
+  /* menu modal */
+  .modal { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.65); display: grid; place-items: center; padding: 16px; }
+  .sheet { width: 100%; max-width: 340px; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius-lg); padding: 16px; }
+  .sheet h3 { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 22px; margin-bottom: 12px; }
+  .mi { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 8px; font-size: 14px; text-decoration: none; color: var(--text); }
+  .mi:disabled { opacity: .35; }
+  .mi small { margin-left: auto; color: var(--text3); font-family: 'DM Mono', monospace; font-size: 11px; }
+  .mi.danger { color: var(--red); }
+</style>
+</head>
+<body>
+
+<!-- ───────────── Setup ───────────── -->
+<div id="setup">
+  <div class="top">
+    <div>
+      <div class="wordmark">Life Counter</div>
+      <div class="sub">commander · up to 6 players</div>
+    </div>
+    <a class="home" href="/">← Forge</a>
+  </div>
+
+  <button id="resumeBtn" class="bigbtn primary hidden" style="margin:0 0 14px">Resume game</button>
+
+  <div class="card">
+    <div class="label">Players</div>
+    <div class="seg" id="countSeg"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Starting life</div>
+    <div class="seg" id="lifeSeg"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Names &amp; colors</div>
+    <div id="playerRows"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Options</div>
+    <label class="opt">Commander damage also lowers life <input type="checkbox" id="optCmdLife"></label>
+    <label class="opt">Keep screen awake during game <input type="checkbox" id="optWake"></label>
+  </div>
+
+  <button id="startBtn" class="bigbtn primary">Start game</button>
+</div>
+
+<!-- ───────────── Game ───────────── -->
+<div id="game" class="hidden"></div>
+<button id="menuBtn" class="hidden" aria-label="Menu">
+  <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+</button>
+
+<div id="menu" class="modal hidden">
+  <div class="sheet">
+    <h3>Game</h3>
+    <button class="mi" id="mUndo">↶ Undo <small id="undoCount"></small></button>
+    <button class="mi" id="mFirst">🎲 Pick first player</button>
+    <button class="mi" id="mLayout">⟲ Change seating layout <small id="layoutName"></small></button>
+    <button class="mi" id="mRestart">↻ Restart (same players)</button>
+    <button class="mi" id="mSetup">⚙ New game / setup</button>
+    <a class="mi" href="/">← Back to Forge</a>
+    <button class="mi" id="mClose" style="justify-content:center;margin-bottom:0">Close</button>
+  </div>
+</div>
+
+<script>
+const KEY = 'forge_life_v1';
+const COLORS = ['#ff6b6b', '#6baeff', '#6bf5a0', '#ffc96b', '#b06bff', '#ff8fd0', '#5ee0e0', '#e8e4da'];
+const LIVES = [20, 30, 40];
+const ICON = {
+  poison: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c3 4 6 7.2 6 11a6 6 0 0 1-12 0c0-3.8 3-7 6-11z"/></svg>',
+  xp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg>',
+  cmd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>',
+};
+
+// Seating layouts, written for a portrait screen lying flat on the table.
+// rot = which way each player's panel faces: 0 = bottom edge, 180 = top, 90 = left side, -90 = right side.
+const LAYOUTS = {
+  2: [ { name: 'Facing',  areas: ['a', 'b'], rows: '1fr 1fr', rot: [180, 0] },
+       { name: 'Sides',   areas: ['a b'], rows: '1fr', rot: [90, -90] } ],
+  3: [ { name: 'Sides + end', areas: ['a b', 'a b', 'c c'], rows: '1fr 1fr 1fr', rot: [90, -90, 0] },
+       { name: 'Head + sides', areas: ['a a', 'b c', 'b c'], rows: '1fr 1fr 1fr', rot: [180, 90, -90] } ],
+  4: [ { name: 'Sides',   areas: ['a b', 'c d'], rows: '1fr 1fr', rot: [90, -90, 90, -90] },
+       { name: 'Around',  areas: ['a a', 'b c', 'd d'], rows: '1fr 1.6fr 1fr', rot: [180, 90, -90, 0] } ],
+  5: [ { name: 'Sides + end', areas: ['a b', 'c d', 'e e'], rows: '1.6fr 1.6fr 1fr', rot: [90, -90, 90, -90, 0] },
+       { name: 'Head + sides', areas: ['a a', 'b c', 'd e'], rows: '1fr 1.6fr 1.6fr', rot: [180, 90, -90, 90, -90] } ],
+  6: [ { name: 'Sides',   areas: ['a b', 'c d', 'e f'], rows: '1fr 1fr 1fr', rot: [90, -90, 90, -90, 90, -90] },
+       { name: 'Around',  areas: ['a a', 'b c', 'd e', 'f f'], rows: '1fr 1.6fr 1.6fr 1fr', rot: [180, 90, -90, 90, -90, 0] } ],
+};
+// When the screen is landscape the portrait layout is mirrored across its diagonal.
+const LANDSCAPE_ROT = { 0: -90, 180: 90, 90: 180, '-90': 0 };
+
+// ── State ───────────────────────────────────────────────
+let store = load();
+function load() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  s = s || {};
+  s.setup = s.setup || { count: 4, life: 40, players: [] };
+  s.opts = Object.assign({ cmdLife: true, wake: true }, s.opts);
+  for (let i = 0; i < 6; i++) {
+    s.setup.players[i] = Object.assign({ name: 'Player ' + (i + 1), color: COLORS[i], partner: false }, s.setup.players[i]);
+  }
+  s.history = s.history || [];
+  return s;
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
+}
+const G = () => store.game;
+
+// ── Setup screen ────────────────────────────────────────
+const $ = id => document.getElementById(id);
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function renderSetup() {
+  const su = store.setup;
+  $('countSeg').innerHTML = [2, 3, 4, 5, 6].map(n => `<button class="${n === su.count ? 'on' : ''}" data-n="${n}">${n}</button>`).join('');
+  const custom = !LIVES.includes(su.life);
+  $('lifeSeg').innerHTML = LIVES.map(l => `<button class="${l === su.life ? 'on' : ''}" data-l="${l}">${l}</button>`).join('') +
+    `<input type="number" id="lifeCustom" min="1" max="999" placeholder="custom" value="${custom ? su.life : ''}">`;
+  const used = su.players.slice(0, su.count).map(p => p.color);
+  $('playerRows').innerHTML = su.players.slice(0, su.count).map((p, i) => `
+    <div class="prow" data-i="${i}">
+      <input type="text" value="${esc(p.name)}" maxlength="18" data-f="name" placeholder="Player ${i + 1}">
+      <label class="partner"><input type="checkbox" data-f="partner" ${p.partner ? 'checked' : ''}> Partner</label>
+      <div class="swatches">${COLORS.map(c => `<button class="sw ${c === p.color ? 'on' : used.includes(c) ? 'taken' : ''}" style="--c:${c}" data-c="${c}" aria-label="color"></button>`).join('')}</div>
+    </div>`).join('');
+  $('optCmdLife').checked = store.opts.cmdLife;
+  $('optWake').checked = store.opts.wake;
+  $('resumeBtn').classList.toggle('hidden', !store.game);
+}
+
+$('countSeg').onclick = e => { const n = +e.target.dataset.n; if (n) { store.setup.count = n; save(); renderSetup(); } };
+$('lifeSeg').onclick = e => { const l = +e.target.dataset.l; if (l) { store.setup.life = l; save(); renderSetup(); } };
+$('lifeSeg').oninput = e => { const v = parseInt(e.target.value); if (v > 0) { store.setup.life = Math.min(v, 999); save(); $('lifeSeg').querySelectorAll('button').forEach(b => b.classList.remove('on')); } };
+$('playerRows').oninput = e => {
+  const row = e.target.closest('.prow'); if (!row) return;
+  const p = store.setup.players[+row.dataset.i];
+  if (e.target.dataset.f === 'name') p.name = e.target.value;
+  if (e.target.dataset.f === 'partner') p.partner = e.target.checked;
+  save();
+};
+$('playerRows').onclick = e => {
+  const c = e.target.dataset.c; if (!c) return;
+  const i = +e.target.closest('.prow').dataset.i, ps = store.setup.players;
+  const other = ps.slice(0, store.setup.count).findIndex((p, j) => j !== i && p.color === c);
+  if (other >= 0) ps[other].color = ps[i].color; // swap colors rather than allow duplicates
+  ps[i].color = c; save(); renderSetup();
+};
+$('optCmdLife').onchange = e => { store.opts.cmdLife = e.target.checked; save(); };
+$('optWake').onchange = e => { store.opts.wake = e.target.checked; save(); };
+$('startBtn').onclick = () => {
+  if (store.game && !confirm('Start a new game? The current game will be discarded.')) return;
+  newGame(); showGame();
+};
+$('resumeBtn').onclick = showGame;
+
+function newGame() {
+  const su = store.setup;
+  store.game = {
+    startLife: su.life, layout: store.game ? store.game.layout || 0 : 0,
+    players: su.players.slice(0, su.count).map((p, i) => ({
+      name: (p.name || '').trim() || 'Player ' + (i + 1), color: p.color, partner: p.partner,
+      life: su.life, poison: 0, xp: 0, cmd: {},
+    })),
+  };
+  if (store.game.layout >= LAYOUTS[su.count].length) store.game.layout = 0;
+  store.history = []; lastKey = '';
+  for (const k in deltas) { clearTimeout(deltas[k].t); delete deltas[k]; }
+  save();
+}
+
+// ── Game helpers ────────────────────────────────────────
+function cmdFrom(p, src) { const a = p.cmd[src]; return a ? a[0] + a[1] : 0; }
+function deathReason(p) {
+  if (p.life <= 0) return 'out of life';
+  if (p.poison >= 10) return '10 poison';
+  for (const k in p.cmd) if (p.cmd[k][0] >= 21 || p.cmd[k][1] >= 21) return '21 commander damage';
+  return '';
+}
+
+// Undo history: rapid changes to the same counter collapse into one undo step.
+let lastKey = '', lastAt = 0;
+function snapshot(key) {
+  const now = Date.now();
+  if (key !== lastKey || now - lastAt > 1500) {
+    store.history.push(JSON.stringify(G().players));
+    if (store.history.length > 150) store.history.shift();
+  }
+  lastKey = key; lastAt = now;
+}
+function undo() {
+  if (!store.history.length) return;
+  G().players = JSON.parse(store.history.pop());
+  lastKey = ''; save(); renderBoard();
+}
+
+const deltas = {}; // per-player running change indicator
+function bumpDelta(i, d) {
+  const x = deltas[i] || (deltas[i] = { v: 0, t: 0 });
+  x.v += d; clearTimeout(x.t);
+  x.t = setTimeout(() => { x.v = 0; updatePanel(i); }, 1800);
+}
+
+function changeLife(i, d) {
+  snapshot(i + ':life');
+  G().players[i].life += d; bumpDelta(i, d);
+  save(); updatePanel(i);
+}
+function changeCounter(i, field, d) {
+  const p = G().players[i];
+  const v = Math.max(0, p[field] + d); if (v === p[field]) return;
+  snapshot(i + ':' + field);
+  p[field] = v; save(); updatePanel(i);
+}
+function changeCmd(i, src, slot, d) {
+  const p = G().players[i];
+  const arr = p.cmd[src] || (p.cmd[src] = [0, 0]);
+  const v = Math.max(0, arr[slot] + d), real = v - arr[slot];
+  if (!real) return;
+  snapshot(i + ':cmd' + src + slot);
+  arr[slot] = v;
+  if (store.opts.cmdLife) { p.life -= real; bumpDelta(i, -real); }
+  save(); updatePanel(i);
+}
+
+// ── Board rendering ─────────────────────────────────────
+let openSheet = -1;
+const isLandscape = () => innerWidth > innerHeight;
+
+function currentLayout() {
+  const g = G(), L = LAYOUTS[g.players.length][g.layout || 0];
+  const grid = L.areas.map(r => r.split(' '));
+  if (grid[0].length === 1) grid.forEach(r => r.push(r[0])); // single-column layouts span both columns
+  if (!isLandscape()) return { L, grid, rows: L.rows, cols: '1fr 1fr', rot: L.rot };
+  const t = grid[0].map((_, c) => grid.map(r => r[c]));
+  return { L, grid: t, rows: '1fr 1fr', cols: L.rows, rot: L.rot.map(r => LANDSCAPE_ROT[r]) };
+}
+
+function renderBoard() {
+  const g = G(), el = $('game'), lay = currentLayout();
+  el.style.gridTemplateAreas = lay.grid.map(r => `"${r.join(' ')}"`).join(' ');
+  el.style.gridTemplateRows = lay.rows;
+  el.style.gridTemplateColumns = lay.cols;
+  el.innerHTML = g.players.map((p, i) => {
+    const r = lay.rot[i], side = r === 90 || r === -90;
+    return `<div class="cell" style="grid-area:${'abcdef'[i]}">
+      <div class="pan ${side ? 'side' : ''}" id="pan${i}" style="--c:${p.color};--r:${r}deg">
+        <div class="pname">${esc(p.name)}</div>
+        <div class="tap minus" data-p="${i}" data-d="-1"></div>
+        <div class="tap plus" data-p="${i}" data-d="1"></div>
+        <div class="hint m">−</div><div class="hint p">+</div>
+        <div class="life"></div>
+        <div class="delta"></div>
+        <div class="dead-why"></div>
+        <div class="chips">
+          <button class="chip" data-sheet="${i}" data-k="poison">${ICON.poison}<span></span></button>
+          <button class="chip" data-sheet="${i}" data-k="xp">${ICON.xp}<span></span></button>
+          <button class="chip" data-sheet="${i}" data-k="cmd">${ICON.cmd}<span class="dots"></span></button>
+        </div>
+        <div class="ov hidden"></div>
+      </div>
+    </div>`;
+  }).join('');
+  g.players.forEach((_, i) => updatePanel(i));
+  if (openSheet >= 0) openCounters(openSheet);
+  placeMenuButton();
+  $('undoCount').textContent = store.history.length ? store.history.length + ' step' + (store.history.length > 1 ? 's' : '') : '';
+  $('layoutName').textContent = lay.L.name;
+}
+
+function placeMenuButton() {
+  // Sit on the board's center point, nudged onto a gap line so it never hides a life total.
+  // Snap to the internal panel corner closest to the board's center, so the button sits
+  // where panels meet instead of over a player's name or life total.
+  const b = $('menuBtn'), r = $('game').getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const cells = [...document.querySelectorAll('.cell')].map(c => c.getBoundingClientRect());
+  const pts = cells.flatMap(c => [[c.left - 2, c.top - 2], [c.right + 2, c.top - 2], [c.left - 2, c.bottom + 2], [c.right + 2, c.bottom + 2]])
+    .filter(([x, y]) => x > r.left + 20 && x < r.right - 20 && y > r.top + 20 && y < r.bottom - 20);
+  const [x, y] = pts.length ? pts.reduce((a, p) => Math.hypot(p[0] - cx, p[1] - cy) < Math.hypot(a[0] - cx, a[1] - cy) ? p : a) : [cx, cy];
+  b.style.left = x + 'px'; b.style.top = y + 'px';
+}
+
+function updatePanel(i) {
+  const p = G().players[i], pan = $('pan' + i); if (!pan) return;
+  pan.querySelector('.life').textContent = p.life;
+  const d = deltas[i] ? deltas[i].v : 0, de = pan.querySelector('.delta');
+  if (d) de.textContent = d > 0 ? '+' + d : d;
+  de.className = 'delta' + (d ? ' show ' + (d < 0 ? 'neg' : 'pos') : '');
+  const why = deathReason(p);
+  pan.classList.toggle('dead', !!why);
+  pan.querySelector('.dead-why').textContent = why ? '☠ ' + why : '';
+
+  const [cp, cx, cc] = pan.querySelectorAll('.chip');
+  cp.querySelector('span').textContent = p.poison;
+  cp.classList.toggle('hot', p.poison > 0); cp.classList.toggle('lethal', p.poison >= 10);
+  cx.querySelector('span').textContent = p.xp;
+  cx.classList.toggle('hot', p.xp > 0);
+  const srcs = G().players.map((o, j) => ({ o, j, v: cmdFrom(p, j) })).filter(s => s.v > 0);
+  cc.querySelector('.dots').innerHTML = srcs.length
+    ? srcs.map(s => `<span class="dot" style="--dc:${s.o.color}"><i></i>${s.v}</span>`).join('')
+    : '0';
+  const lethalCmd = srcs.some(s => p.cmd[s.j][0] >= 21 || p.cmd[s.j][1] >= 21);
+  cc.classList.toggle('hot', srcs.length > 0); cc.classList.toggle('lethal', lethalCmd);
+
+  if (openSheet === i) {
+    pan.querySelectorAll('.ov [data-v]').forEach(b => {
+      const [kind, a, s] = b.dataset.v.split(':');
+      const v = kind === 'cmd' ? (p.cmd[a] ? p.cmd[a][s] : 0) : p[kind];
+      b.textContent = v;
+      b.classList.toggle('lethal', kind === 'cmd' ? v >= 21 : kind === 'poison' && v >= 10);
+    });
+    pan.querySelector('.ov-life').textContent = p.life;
+  }
+}
+
+function stepper(key) {
+  return `<div class="step"><button data-step="${key}" data-d="-1">−</button><b data-v="${key}">0</b><button data-step="${key}" data-d="1">+</button></div>`;
+}
+function openCounters(i) {
+  closeCounters();
+  openSheet = i;
+  const g = G(), p = g.players[i], ov = $('pan' + i).querySelector('.ov');
+  const opp = g.players.map((o, j) => ({ o, j })).filter(x => x.j !== i);
+  ov.innerHTML = `
+    <div class="ov-head"><span class="ov-title">${esc(p.name)} · <span class="ov-life"></span> life</span><button class="ov-x" data-close>Done</button></div>
+    <div class="ov-body">
+      <div class="pair">
+        <div class="ctr"><span class="ctr-name">${ICON.poison}<span>Poison</span></span>${stepper('poison')}</div>
+        <div class="ctr"><span class="ctr-name">${ICON.xp}<span>Experience</span></span>${stepper('xp')}</div>
+      </div>
+      <div class="ov-sec">Commander damage taken from${store.opts.cmdLife ? ' · adjusts life' : ''}</div>
+      ${opp.map(({ o, j }) => `
+        <div class="ctr"><span class="ctr-name" style="--dc:${o.color}"><i></i><span>${esc(o.name)}${o.partner ? ' ①' : ''}</span></span>${stepper(`cmd:${j}:0`)}</div>
+        ${o.partner ? `<div class="ctr"><span class="ctr-name" style="--dc:${o.color}"><i></i><span>${esc(o.name)} ②</span></span>${stepper(`cmd:${j}:1`)}</div>` : ''}
+      `).join('')}
+    </div>`;
+  ov.classList.remove('hidden');
+  document.body.classList.add('sheet-open');
+  updatePanel(i);
+}
+function closeCounters() {
+  if (openSheet < 0) return;
+  const pan = $('pan' + openSheet);
+  if (pan) pan.querySelector('.ov').classList.add('hidden');
+  openSheet = -1;
+  document.body.classList.remove('sheet-open');
+}
+
+// ── Input: tap = ±1, hold = ±10 repeating ───────────────
+let hold = null;
+// Life: hold jumps by 10 every ~half second. Counters (fine=true): hold repeats +1 quickly.
+function startHold(fn, el, fine) {
+  stopHold();
+  hold = { fn, el, fired: false };
+  hold.t = setTimeout(function rep() {
+    hold.fired = true; fn(fine ? 1 : 10);
+    if (navigator.vibrate) navigator.vibrate(8);
+    hold.t = setTimeout(rep, fine ? 140 : 550);
+  }, 450);
+}
+function stopHold(commit) {
+  if (!hold) return;
+  clearTimeout(hold.t);
+  if (commit && !hold.fired) hold.fn(1);
+  hold = null;
+}
+
+const game = $('game');
+game.addEventListener('pointerdown', e => {
+  const t = e.target.closest('.tap'), s = e.target.closest('[data-step]');
+  if (t) {
+    const i = +t.dataset.p, d = +t.dataset.d;
+    if (openSheet >= 0) closeCounters();
+    startHold(n => changeLife(i, d * n), t);
+  } else if (s) {
+    const i = openSheet, d = +s.dataset.d, [kind, a, slot] = s.dataset.step.split(':');
+    const fn = kind === 'cmd' ? n => changeCmd(i, +a, +slot, d * n) : n => changeCounter(i, kind, d * n);
+    startHold(fn, s, true);
+  } else return;
+  e.preventDefault();
+});
+addEventListener('pointerup', e => { if (hold) stopHold(e.target.closest('.tap, [data-step]') === hold.el); });
+addEventListener('pointercancel', () => stopHold(false));
+game.addEventListener('pointerleave', () => stopHold(false));
+game.addEventListener('contextmenu', e => e.preventDefault());
+game.addEventListener('click', e => {
+  const c = e.target.closest('[data-sheet]');
+  if (c) { const i = +c.dataset.sheet; openSheet === i ? closeCounters() : openCounters(i); return; }
+  if (e.target.closest('[data-close]')) closeCounters();
+});
+game.addEventListener('dblclick', e => e.preventDefault());
+
+// ── Menu ────────────────────────────────────────────────
+$('menuBtn').onclick = () => { closeCounters(); renderBoard(); $('menu').classList.remove('hidden'); $('mUndo').disabled = !store.history.length; };
+$('menu').onclick = e => { if (e.target.id === 'menu' || e.target.id === 'mClose') $('menu').classList.add('hidden'); };
+$('mUndo').onclick = () => { undo(); $('mUndo').disabled = !store.history.length; };
+$('mLayout').onclick = () => {
+  const g = G(); g.layout = ((g.layout || 0) + 1) % LAYOUTS[g.players.length].length;
+  save(); renderBoard();
+};
+$('mRestart').onclick = () => {
+  if (!confirm('Reset every life total and counter?')) return;
+  const g = G(); snapshot('restart'); lastKey = '';
+  g.players.forEach(p => { p.life = g.startLife; p.poison = 0; p.xp = 0; p.cmd = {}; });
+  save(); $('menu').classList.add('hidden'); renderBoard();
+};
+$('mSetup').onclick = () => { $('menu').classList.add('hidden'); showSetup(); };
+$('mFirst').onclick = () => {
+  $('menu').classList.add('hidden');
+  const n = G().players.length, pick = Math.floor(Math.random() * n);
+  let step = 0; const total = n * 2 + pick + 1;
+  const tick = () => {
+    document.querySelectorAll('.pan').forEach(p => p.classList.remove('chosen'));
+    $('pan' + (step % n)).classList.add('chosen');
+    if (++step < total) setTimeout(tick, 60 + step * 12);
+    else setTimeout(() => $('pan' + pick).classList.remove('chosen'), 3500);
+  };
+  tick();
+};
+
+// ── Screens ─────────────────────────────────────────────
+let wakeLock = null;
+async function wake(on) {
+  try {
+    if (on && store.opts.wake && 'wakeLock' in navigator && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('game').classList.contains('hidden')) wake(true); });
+
+function showGame() {
+  $('setup').classList.add('hidden');
+  $('game').classList.remove('hidden'); $('menuBtn').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  location.hash = 'game';
+  renderBoard(); wake(true);
+}
+function showSetup() {
+  $('game').classList.add('hidden'); $('menuBtn').classList.add('hidden');
+  document.body.style.overflow = '';
+  history.replaceState(null, '', location.pathname);
+  renderSetup(); wake(false);
+}
+let lastOrient = isLandscape();
+addEventListener('resize', () => {
+  if ($('game').classList.contains('hidden')) return;
+  if (isLandscape() !== lastOrient) { lastOrient = isLandscape(); renderBoard(); } else placeMenuButton();
+});
+
+if (store.game && location.hash === '#game') showGame(); else showSetup();
+</script>
+</body>
+</html>
