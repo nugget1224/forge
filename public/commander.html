@@ -320,6 +320,21 @@ body.lc-fx-on #lc-menuBtn { display: none; }
 .lc-gseat.win { color: var(--text); border-color: var(--purple); background: var(--purple-dim); }
 .lc-gseat em { color: var(--text3); font-style: normal; }
 .lc-empty { font-size: 13px; color: var(--text3); }
+.lc-deck-sel { grid-column: 1 / -1; width: 100%; font-size: 13px; padding: 8px 10px; }
+.lc-prow input[readonly] { color: var(--text2); background: var(--surface); }
+.lc-deck { border-top: 1px solid var(--border); padding: 14px 0 6px; }
+.lc-deck:nth-child(2) { border-top: none; padding-top: 0; }
+.lc-deckhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+.lc-deckname { font-size: 14px; color: var(--text); }
+.lc-decktot { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--purple); white-space: nowrap; }
+.lc-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+.lc-tag { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--purple); border: 1px solid var(--purple); border-radius: 4px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; }
+.lc-diff { margin-top: 4px; font-size: 12px; }
+.lc-diff summary { cursor: pointer; color: var(--text2); font-family: 'DM Mono', monospace; font-size: 11px; }
+.lc-diff[open] summary { margin-bottom: 4px; }
+.lc-add { color: var(--accent); font-size: 12px; } .lc-rem { color: var(--red); font-size: 12px; }
+.lc-pending { font-size: 12px; color: var(--amber); padding: 8px 0 0; }
+.lc-pending .lc-diff { display: inline-block; margin: 0 0 0 4px; vertical-align: top; }
 .lc-endlist { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .lc-endlist .lc-mi { margin: 0; border-left: 4px solid var(--c); flex-direction: column; align-items: flex-start; gap: 2px; }
 .lc-endlist .lc-mi small { margin: 0; font-family: 'DM Sans', sans-serif; font-style: italic; }
@@ -843,6 +858,7 @@ async function load() {
   }
   if (!state.commanderDecks) state.commanderDecks = [];
   renderDecks();
+  try { LifeCounter.decksLoaded(); } catch (e) {} // Life tab's deck pickers
 }
 
 async function save() {
@@ -1820,7 +1836,7 @@ function loadStore() {
   s.setup = s.setup || { count: 4, life: 40, players: [] };
   s.opts = Object.assign({ cmdLife: true, wake: true, sound: true }, s.opts);
   for (let i = 0; i < 6; i++) {
-    s.setup.players[i] = Object.assign({ name: 'Player ' + (i + 1), color: COLORS[i], partner: false, commander: '', commander2: '' }, s.setup.players[i]);
+    s.setup.players[i] = Object.assign({ name: 'Player ' + (i + 1), color: COLORS[i], partner: false, commander: '', commander2: '', deckId: null }, s.setup.players[i]);
   }
   s.history = s.history || [];
   return s;
@@ -1836,12 +1852,19 @@ function renderSetup() {
   $('lc-lifeSeg').innerHTML = LIVES.map(l => `<button class="${l === su.life ? 'on' : ''}" data-l="${l}">${l}</button>`).join('') +
     `<input type="number" min="1" max="999" placeholder="custom" value="${custom ? su.life : ''}">`;
   const used = su.players.slice(0, su.count).map(p => p.color);
+  const decks = myDecks();
+  su.players.forEach(p => { const d = deckById(p.deckId); if (d) p.commander = d.commander || ''; }); // follow deck edits
   $('lc-rows').innerHTML = su.players.slice(0, su.count).map((p, i) => `
     <div class="lc-prow" data-i="${i}">
       <input type="text" value="${esc(p.name)}" maxlength="18" data-f="name" placeholder="Player ${i + 1}" list="lc-dl-players" autocomplete="off">
       <label class="lc-check"><input type="checkbox" data-f="partner" ${p.partner ? 'checked' : ''}> Partner</label>
+      <select class="lc-deck-sel" data-f="deckId">
+        <option value="">${decks.length ? 'Deck: not one of mine' : 'Deck: none saved in My Decks yet'}</option>
+        ${decks.map(d => `<option value="${esc(d.id)}" ${sameId(d.id, p.deckId) ? 'selected' : ''}>My deck: ${esc(d.name)}</option>`).join('')}
+        ${p.deckId && !deckById(p.deckId) ? `<option value="${esc(p.deckId)}" selected>${decksReady() ? 'Deleted deck' : 'Loading decks…'}</option>` : ''}
+      </select>
       <div class="lc-cmd-in ${p.partner ? 'two' : ''}">
-        <input type="text" value="${esc(p.commander)}" data-f="commander" placeholder="Commander" list="lc-dl-cmdrs" autocomplete="off">
+        <input type="text" value="${esc(p.commander)}" data-f="commander" placeholder="Commander" list="lc-dl-cmdrs" autocomplete="off" ${p.deckId ? 'readonly title="Set by the deck"' : ''}>
         ${p.partner ? `<input type="text" value="${esc(p.commander2)}" data-f="commander2" placeholder="Partner commander" list="lc-dl-cmdrs" autocomplete="off">` : ''}
       </div>
       <div class="lc-swatches">${COLORS.map(c => `<button class="lc-sw ${c === p.color ? 'on' : used.includes(c) ? 'taken' : ''}" style="--c:${c}" data-c="${c}" aria-label="color"></button>`).join('')}</div>
@@ -1864,6 +1887,14 @@ $('lc-rows').oninput = e => {
   persist();
   if (f === 'partner') { p.partner = e.target.checked; persist(); renderSetup(); }
 };
+$('lc-rows').addEventListener('change', e => {
+  if (e.target.dataset.f !== 'deckId') return;
+  const p = store.setup.players[+e.target.closest('.lc-prow').dataset.i];
+  p.deckId = e.target.value || null;
+  const deck = deckById(p.deckId);
+  if (deck) { p.commander = deck.commander || ''; p.partner = false; p.commander2 = ''; }
+  persist(); renderSetup();
+});
 $('lc-rows').addEventListener('focusin', e => {
   if (e.target.dataset.f === 'name') fillPlayerList();
   if (e.target.dataset.f === 'commander' || e.target.dataset.f === 'commander2') fillCommanderList();
@@ -1888,13 +1919,16 @@ function newGame() {
   const su = store.setup;
   store.game = {
     startLife: su.life, layout: store.game ? store.game.layout || 0 : 0,
-    startedAt: Date.now(), outAt: {}, loggedId: null, promptedFor: null,
+    startedAt: Date.now(), outAt: {}, loggedId: null, promptedFor: null, versions: {},
     players: su.players.slice(0, su.count).map((p, i) => ({
       name: (p.name || '').trim() || 'Player ' + (i + 1), color: p.color, partner: p.partner,
       commander: (p.commander || '').trim(), commander2: p.partner ? (p.commander2 || '').trim() : '',
+      deckId: p.deckId ? String(p.deckId) : null, deckVer: null,
       life: su.life, poison: 0, xp: 0, cmd: {},
     })),
   };
+  // Snapshot each of my decks as it is right now: edits made mid-game don't change what was played.
+  store.game.players.forEach(p => snapshotDeck(p, store.game));
   if (store.game.layout >= LAYOUTS[su.count].length) store.game.layout = 0;
   store.history = []; lastKey = '';
   for (const k in deltas) { clearTimeout(deltas[k].t); delete deltas[k]; }
@@ -2387,7 +2421,9 @@ let rec = loadRec(), recSync = { state: 'idle' }, recVer = 0, syncing = null;
 function loadRec() {
   let r = null;
   try { r = JSON.parse(localStorage.getItem(REC_KEY)); } catch (e) {}
-  return Object.assign({ players: [], games: [], deleted: [], dirty: false }, r);
+  r = Object.assign({ players: [], games: [], versions: [], deleted: [], dirty: false }, r);
+  if (!Array.isArray(r.versions)) r.versions = [];
+  return r;
 }
 function saveRec() { try { localStorage.setItem(REC_KEY, JSON.stringify(rec)); } catch (e) {} }
 function recChanged() { recVer++; rec.dirty = true; saveRec(); syncRec(); }
@@ -2405,7 +2441,7 @@ function mergeRec(a, b) { // same rules as the server: newest `updated` wins, de
     }
     return [...m.values()];
   };
-  return { players: pick('players'), games: pick('games'), deleted };
+  return { players: pick('players'), games: pick('games'), versions: pick('versions'), deleted };
 }
 function syncRec() {
   if (syncing) { syncing.again = true; return syncing; }
@@ -2415,7 +2451,7 @@ function syncRec() {
       const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 6000);
       const r = await fetch('/api/commander-games', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
-        body: JSON.stringify({ players: rec.players, games: rec.games, deleted: rec.deleted }),
+        body: JSON.stringify({ players: rec.players, games: rec.games, versions: rec.versions, deleted: rec.deleted }),
       });
       clearTimeout(t);
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -2446,6 +2482,52 @@ const cmdrLabel = p => [p.commander, p.commander2].filter(Boolean).join(' + ');
 // Suggestions: saved players; commanders from your decks, past games, then Scryfall as you type.
 function fillPlayerList() { $('lc-dl-players').innerHTML = livePlayers().map(p => `<option value="${esc(p.name)}">`).join(''); }
 function myDecks() { try { return (typeof state !== 'undefined' && state && state.commanderDecks) || []; } catch (e) { return []; } }
+// Deck ids are numbers in My Decks but strings once they've been through a <select>; compare as text.
+const sameId = (a, b) => a != null && b != null && String(a) === String(b);
+const deckById = id => id == null ? null : myDecks().find(d => sameId(d.id, id)) || null;
+function decksReady() { try { return !!(typeof state !== 'undefined' && state && state.commanderDecks); } catch (e) { return false; } }
+
+// ── Deck versions ───────────────────────────────────────
+// A deck's "configuration" is which cards it runs and how many (plus its commander). Printings,
+// foils, categories and prices don't count. Each distinct list gets a fingerprint; every game
+// records the fingerprint it was played with, so win rates can be split by version.
+function deckFingerprint(deck) {
+  const lines = (deck.cards || []).map(c => `${c.qty || 1} ${String(c.name).trim().toLowerCase()}`).sort();
+  const text = 'cmd:' + String(deck.commander || '').trim().toLowerCase() + '\n' + lines.join('\n');
+  let h = 0x811c9dc5; // FNV-1a, 32-bit
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+function snapshotDeck(p, g) {
+  if (!p.deckId) return;
+  const deck = deckById(p.deckId); if (!deck) return;
+  const id = p.deckId + ':' + deckFingerprint(deck);
+  p.deckVer = id;
+  if (!g.versions) g.versions = {};
+  g.versions[id] = rec.versions.find(v => v.id === id) || {
+    id, deckId: deck.id, deckName: deck.name, commander: deck.commander || '', updated: Date.now(),
+    cards: (deck.cards || []).map(c => [c.qty || 1, c.name]).sort((a, b) => a[1].localeCompare(b[1])),
+  };
+}
+// Card changes from version a to version b.
+function deckDiff(a, b) {
+  const m = new Map();
+  (a.cards || []).forEach(([q, n]) => m.set(n, (m.get(n) || 0) - q));
+  (b.cards || []).forEach(([q, n]) => m.set(n, (m.get(n) || 0) + q));
+  const add = [], rem = [];
+  [...m.entries()].sort((x, y) => x[0].localeCompare(y[0])).forEach(([n, d]) => {
+    if (d > 0) add.push((d > 1 ? d + '× ' : '') + n);
+    if (d < 0) rem.push((-d > 1 ? -d + '× ' : '') + n);
+  });
+  return { add, rem, cmd: a.commander !== b.commander ? b.commander : null };
+}
+function diffHTML(d, vsLabel) {
+  if (!d.add.length && !d.rem.length && !d.cmd) return '';
+  const head = [d.add.length ? `+${d.add.length}` : '', d.rem.length ? `−${d.rem.length}` : '', d.cmd ? 'new commander' : ''].filter(Boolean).join(' / ');
+  return `<details class="lc-diff"><summary>${head} vs ${vsLabel}</summary>
+    ${d.cmd ? `<div class="lc-add">Commander → ${esc(d.cmd)}</div>` : ''}
+    ${d.add.map(n => `<div class="lc-add">+ ${esc(n)}</div>`).join('')}${d.rem.map(n => `<div class="lc-rem">− ${esc(n)}</div>`).join('')}</details>`;
+}
 let baseCmdrs = [];
 function fillCommanderList() {
   const seen = new Set(), out = [];
@@ -2516,10 +2598,13 @@ function recordLine(pid) {
 function logGame(sel) {
   const g = G(), now = Date.now(), out = g.outAt || {};
   const seats = g.players.map((p, i) => {
-    const deck = myDecks().find(d => d.commander && p.commander && d.commander.toLowerCase() === p.commander.toLowerCase());
+    if (p.deckId && !p.deckVer) snapshotDeck(p, g); // decks hadn't loaded when the game started
+    const snap = p.deckVer && g.versions && g.versions[p.deckVer];
+    if (snap && !rec.versions.some(v => v.id === snap.id)) rec.versions.push(snap);
     return {
       playerId: ensurePlayer(p.name).id, name: p.name, color: p.color,
-      commanders: [p.commander, p.commander2].filter(Boolean), deckId: deck ? deck.id : null,
+      commanders: [p.commander, p.commander2].filter(Boolean),
+      deckId: p.deckId || null, deckVer: p.deckVer || null, deckName: snap ? snap.deckName : null,
       life: p.life, poison: p.poison, xp: p.xp, out: out[i] ? deathReason(p) || 'conceded' : null,
     };
   });
@@ -2578,6 +2663,59 @@ function stats(games, keyFn) {
   return [...m.values()].sort((a, b) => b.wins - a.wins || pct(b) - pct(a) || b.games - a.games);
 }
 const pct = r => r.games ? Math.round(100 * r.wins / r.games) : 0;
+const wl = r => `<td class="num">${r.wins}–${r.games - r.wins}</td><td class="num">${pct(r)}%<span class="lc-bar"><i style="width:${pct(r)}%"></i></span></td>`;
+const fmtDay = ts => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+// "My decks": each of my decks' record overall and per version (newest first), with the card
+// changes between versions and a note when the current list hasn't been played yet.
+function deckSection(games) {
+  const plays = [];
+  games.forEach(g => g.seats.forEach((s, i) => { if (s.deckId) plays.push({ g, s, won: g.winner === i }); }));
+  const head = `<div class="lc-rec-head"><div class="section-title">My decks</div></div>`;
+  if (!plays.length) return `<div class="section">${head}<div class="lc-empty">Choose one of your decks for a seat when you set up a game. Each version of the deck (its card list at the time) gets its own win rate here, so you can see how your changes are doing.</div></div>`;
+  const decks = myDecks(), snapOf = id => rec.versions.find(v => v.id === id);
+  const deckIds = [...new Set(plays.map(x => x.s.deckId))];
+  const blocks = deckIds.map(did => {
+    const deck = deckById(did), mine = plays.filter(x => x.s.deckId === did);
+    const total = { games: mine.length, wins: mine.filter(x => x.won).length };
+    const byVer = new Map();
+    mine.forEach(x => {
+      const k = x.s.deckVer || '';
+      const r = byVer.get(k) || { key: k, games: 0, wins: 0, first: Infinity, last: 0 };
+      r.games++; if (x.won) r.wins++;
+      r.first = Math.min(r.first, x.g.endedAt); r.last = Math.max(r.last, x.g.endedAt);
+      byVer.set(k, r);
+    });
+    const vers = [...byVer.values()].sort((a, b) => a.first - b.first);
+    let n = 0;
+    vers.forEach(v => { v.label = v.key ? 'v' + (++n) : 'Untracked'; });
+    const curId = deck && decksReady() ? did + ':' + deckFingerprint(deck) : null;
+    const rows = vers.map((v, idx) => {
+      const prev = vers.slice(0, idx).reverse().find(p => p.key && snapOf(p.key));
+      const diff = v.key && prev && snapOf(v.key) ? diffHTML(deckDiff(snapOf(prev.key), snapOf(v.key)), prev.label) : '';
+      const size = v.key && snapOf(v.key) ? snapOf(v.key).cards.reduce((t, c) => t + c[0], 0) + ' cards · ' : '';
+      return `<tr><td>${v.label}${v.key && v.key === curId ? ' <span class="lc-tag">current</span>' : ''}
+        <div class="lc-sub">${size}${fmtDay(v.first)}${fmtDay(v.last) !== fmtDay(v.first) ? ' – ' + fmtDay(v.last) : ''}</div>${diff}</td>${wl(v)}</tr>`;
+    }).reverse().join('');
+    // edits since the last version played
+    const lastPlayed = [...vers].reverse().find(v => v.key && snapOf(v.key));
+    let pending = '';
+    if (deck && curId && !byVer.has(curId) && lastPlayed) {
+      const cur = { commander: deck.commander || '', cards: (deck.cards || []).map(c => [c.qty || 1, c.name]) };
+      const d = deckDiff(snapOf(lastPlayed.key), cur);
+      if (d.add.length || d.rem.length || d.cmd) pending = `<div class="lc-pending">✎ Current list not played yet ${diffHTML(d, lastPlayed.label)}</div>`;
+    }
+    const lastSnap = lastPlayed ? snapOf(lastPlayed.key) : null;
+    const name = deck ? deck.name : (lastSnap ? lastSnap.deckName : 'Deck') + ' (deleted)';
+    const cmdr = deck ? deck.commander : lastSnap ? lastSnap.commander : '';
+    return `<div class="lc-deck">
+      <div class="lc-deckhead"><div><div class="lc-deckname">${esc(name)}</div><div class="lc-sub">${esc(cmdr || '')}</div></div>
+        <div class="lc-decktot">${total.wins}–${total.games - total.wins} · ${pct(total)}%</div></div>
+      <table class="lc-table"><tr><th>Version</th><th class="num">W–L</th><th class="num">Win %</th></tr>${rows}</table>${pending}
+    </div>`;
+  });
+  return `<div class="section">${head}${blocks.join('')}</div>`;
+}
 const fmtWhen = ts => new Date(ts).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 function renderRecord() {
   const games = liveGames().sort((a, b) => b.endedAt - a.endedAt);
@@ -2591,9 +2729,8 @@ function renderRecord() {
   const players = stats(games, s => s.playerId);
   if (recFilter && !players.some(r => r.key === recFilter)) recFilter = '';
   const cmdrs = stats(games, s => (!recFilter || s.playerId === recFilter) && s.commanders && s.commanders.length ? s.commanders.join(' + ') : null);
-  const wl = r => `<td class="num">${r.wins}–${r.games - r.wins}</td><td class="num">${pct(r)}%<span class="lc-bar"><i style="width:${pct(r)}%"></i></span></td>`;
   const list = showAllGames ? games : games.slice(0, 15);
-  $('lc-record').innerHTML = sync + `
+  $('lc-record').innerHTML = sync + deckSection(games) + `
     <div class="section">
       <div class="lc-rec-head"><div class="section-title">Players</div></div>
       <table class="lc-table"><tr><th>Player</th><th class="num">W–L</th><th class="num">Win %</th></tr>
@@ -2641,7 +2778,11 @@ $('lc-record').addEventListener('click', e => {
   }
 });
 
-return { showSetup: () => { renderSetup(); applyView(); syncRec(); }, showGame, hideGame };
+return {
+  showSetup: () => { renderSetup(); applyView(); syncRec(); },
+  decksLoaded: () => { if ($('page-life').style.display !== 'none') { renderSetup(); renderRecordIfOpen(); } },
+  showGame, hideGame,
+};
 })();
 
 // Deep links: #life opens the Life tab, #life-game resumes the board (survives a reload mid-game).
